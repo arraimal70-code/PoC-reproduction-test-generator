@@ -1,0 +1,59 @@
+name: Capability Sandbox Evaluation CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "ProofGenerator backend (deterministic | gemini | openai | anthropic)"
+        required: true
+        default: "deterministic"
+      model:
+        description: "Model name (e.g., gemini-4-hydrogen or gpt-4.1)"
+        required: false
+        default: ""
+      limit:
+        description: "Optional pair limit (e.g., 10 for dry-slice, blank for full 100)"
+        required: false
+        default: ""
+      stratified:
+        description: "Select pairs round-robin across all 6 CWEs when limit is set"
+        required: false
+        default: "true"
+      trials:
+        description: "LLM sampling trials (k=3 recommended for full LLM study)"
+        required: true
+        default: "1"
+
+jobs:
+  sandbox-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip pytest numpy scipy pandas openai google-genai
+      - name: Run hardened Docker CI pipeline
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          MODEL: ${{ inputs.model }}
+          LIMIT: ${{ inputs.limit }}
+          STRATIFIED: ${{ inputs.stratified }}
+          TRIALS: ${{ inputs.trials }}
+          OUT_DIR: results_ci
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          chmod +x scripts/run_docker_ci.sh
+          ./scripts/run_docker_ci.sh
+      - name: Generate SVG figures
+        run: |
+          python3 scripts/generate_figures.py --summary results_ci/summary.json --out-dir results_ci/figures
+      - name: Upload telemetry and summary artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: verif-launder-results
+          path: results_ci/

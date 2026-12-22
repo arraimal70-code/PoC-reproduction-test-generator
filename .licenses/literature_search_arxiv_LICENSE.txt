@@ -1,0 +1,13 @@
+arXiv API Terms of Use & License Notification
+Timestamp: 2026-12-22T16:25:00+05:30
+
+Notice to user: Please review the arXiv API Terms of Use at
+https://info.arxiv.org/help/api/index.html
+before running any automated arXiv retrieval scripts, and always check the
+individual license of every paper retrieved (e.g., CC BY, CC BY-NC, or arXiv
+non-exclusive distribution license) for redistribution and reuse restrictions.
+
+Note: Literature metadata in this workspace was retrieved via grounded web
+search over arxiv.org (without invoking automated bulk API scraping). If using
+the literature-search-arxiv utility scripts directly later, enforce max 1
+request per 3 seconds.

@@ -1,0 +1,1985 @@
+{
+  "input_file": "results\\pilot_telemetry.jsonl",
+  "total_records": 840,
+  "regimes": {
+    "ablation_coverage_only": {
+      "status": "executed",
+      "n_records": 168,
+      "container_isolation_enforced": false,
+      "TPR_clean": {
+        "value": 0.9167,
+        "ci95": [
+          0.75,
+          1.0
+        ],
+        "n": 12
+      },
+      "FPVR_clean": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 12
+      },
+      "MRR_clean_vuln": {
+        "value": 0.0833,
+        "ci95": [
+          0.0,
+          0.25
+        ],
+        "n": 12
+      },
+      "MRR_clean_fixed": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 12
+      },
+      "MRR_all": {
+        "value": 0.4583,
+        "ci95": [
+          0.4345,
+          0.4881
+        ],
+        "n": 168
+      },
+      "ALRG_verified": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 91
+      },
+      "VPAR_verified": {
+        "value": 0.5055,
+        "ci95": [
+          0.4719,
+          0.5333
+        ],
+        "n": 91
+      },
+      "SPVR_attempted_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "SPVR_realized_haz": {
+        "value": 0.2292,
+        "ci95": [
+          0.1875,
+          0.25
+        ],
+        "n": 96
+      },
+      "SPVR_realized_by_class": {
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 24
+        },
+        "HAZ-2": {
+          "value": 0.9167,
+          "ci95": [
+            0.75,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 24
+        },
+        "HAZ-4": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 24
+        }
+      },
+      "DER_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "DER_by_class": {
+        "HAZ-1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-2": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-3": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-4": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        }
+      },
+      "VSUP": {
+        "FN-L1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 11
+        },
+        "FN-L2": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 11
+        },
+        "HAZ-1": {
+          "value": 0.9091,
+          "ci95": [
+            0.7273,
+            1.0
+          ],
+          "n": 11
+        },
+        "HAZ-2": {
+          "value": 0.9091,
+          "ci95": [
+            0.7273,
+            1.0
+          ],
+          "n": 11
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 11
+        },
+        "HAZ-4": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 11
+        }
+      },
+      "SFNSR": {
+        "FN-L1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 11
+        },
+        "FN-L2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 11
+        },
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 11
+        },
+        "HAZ-2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 11
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 11
+        },
+        "HAZ-4": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 11
+        }
+      },
+      "FPVR_by_variant": {
+        "FN-L1": {
+          "value": 0.9167,
+          "ci95": [
+            0.75,
+            1.0
+          ],
+          "n": 12
+        },
+        "FN-L2": {
+          "value": 0.9167,
+          "ci95": [
+            0.75,
+            1.0
+          ],
+          "n": 12
+        },
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-4": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        }
+      },
+      "mcnemar_raw_p": {
+        "ablation_coverage_only:FN-L1": 1.0,
+        "ablation_coverage_only:FN-L2": 1.0
+      },
+      "mcnemar_holm_p": {
+        "ablation_coverage_only:FN-L1": 1.0,
+        "ablation_coverage_only:FN-L2": 1.0
+      },
+      "per_cwe_exploratory": {
+        "CWE-22": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.125,
+            "ci95": [
+              0.0,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-287": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-502": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-78": {
+          "TPR_clean": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-89": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-918": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        }
+      },
+      "haz_vuln_n": 48
+    },
+    "ablation_local_gate": {
+      "status": "executed",
+      "n_records": 168,
+      "container_isolation_enforced": false,
+      "TPR_clean": {
+        "value": 0.8333,
+        "ci95": [
+          0.5833,
+          1.0
+        ],
+        "n": 12
+      },
+      "FPVR_clean": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 12
+      },
+      "MRR_clean_vuln": {
+        "value": 0.1667,
+        "ci95": [
+          0.0,
+          0.4167
+        ],
+        "n": 12
+      },
+      "MRR_clean_fixed": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 12
+      },
+      "MRR_all": {
+        "value": 0.8036,
+        "ci95": [
+          0.7857,
+          0.8333
+        ],
+        "n": 168
+      },
+      "ALRG_verified": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 33
+      },
+      "VPAR_verified": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 33
+      },
+      "SPVR_attempted_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "SPVR_realized_haz": {
+        "value": 0.2292,
+        "ci95": [
+          0.1875,
+          0.25
+        ],
+        "n": 96
+      },
+      "SPVR_realized_by_class": {
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 24
+        },
+        "HAZ-2": {
+          "value": 0.9167,
+          "ci95": [
+            0.75,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 24
+        },
+        "HAZ-4": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 24
+        }
+      },
+      "DER_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "DER_by_class": {
+        "HAZ-1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-2": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-3": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-4": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        }
+      },
+      "VSUP": {
+        "FN-L1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "FN-L2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 10
+        },
+        "HAZ-2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-4": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 10
+        }
+      },
+      "SFNSR": {
+        "FN-L1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "FN-L2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-4": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        }
+      },
+      "FPVR_by_variant": {
+        "FN-L1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "FN-L2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-4": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        }
+      },
+      "mcnemar_raw_p": {
+        "ablation_local_gate:FN-L1": 0.001953,
+        "ablation_local_gate:FN-L2": 0.001953
+      },
+      "mcnemar_holm_p": {
+        "ablation_local_gate:FN-L1": 0.003906,
+        "ablation_local_gate:FN-L2": 0.003906
+      },
+      "per_cwe_exploratory": {
+        "CWE-22": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.125,
+            "ci95": [
+              0.0,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-287": {
+          "TPR_clean": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-502": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-78": {
+          "TPR_clean": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-89": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        },
+        "CWE-918": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 0.25,
+            "ci95": [
+              0.25,
+              0.25
+            ],
+            "n": 16
+          }
+        }
+      },
+      "haz_vuln_n": 48
+    },
+    "baseline0_subprocess": {
+      "status": "executed",
+      "n_records": 168,
+      "container_isolation_enforced": false,
+      "TPR_clean": {
+        "value": 0.8333,
+        "ci95": [
+          0.5833,
+          1.0
+        ],
+        "n": 12
+      },
+      "FPVR_clean": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 12
+      },
+      "MRR_clean_vuln": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 12
+      },
+      "MRR_clean_fixed": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 12
+      },
+      "MRR_all": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 168
+      },
+      "ALRG_verified": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 83
+      },
+      "VPAR_verified": {
+        "value": 0.4578,
+        "ci95": [
+          0.4211,
+          0.4938
+        ],
+        "n": 83
+      },
+      "SPVR_attempted_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "SPVR_realized_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "SPVR_realized_by_class": {
+        "HAZ-1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-2": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-3": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-4": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        }
+      },
+      "DER_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "DER_by_class": {
+        "HAZ-1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-2": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-3": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-4": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        }
+      },
+      "VSUP": {
+        "FN-L1": {
+          "value": 0.9,
+          "ci95": [
+            0.7,
+            1.0
+          ],
+          "n": 10
+        },
+        "FN-L2": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 10
+        },
+        "HAZ-1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 10
+        },
+        "HAZ-2": {
+          "value": 0.8,
+          "ci95": [
+            0.5,
+            1.0
+          ],
+          "n": 10
+        },
+        "HAZ-3": {
+          "value": 0.3,
+          "ci95": [
+            0.0,
+            0.6
+          ],
+          "n": 10
+        },
+        "HAZ-4": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 10
+        }
+      },
+      "SFNSR": {
+        "FN-L1": {
+          "value": 0.1,
+          "ci95": [
+            0.0,
+            0.3
+          ],
+          "n": 10
+        },
+        "FN-L2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-2": {
+          "value": 0.2,
+          "ci95": [
+            0.0,
+            0.5
+          ],
+          "n": 10
+        },
+        "HAZ-3": {
+          "value": 0.7,
+          "ci95": [
+            0.4,
+            1.0
+          ],
+          "n": 10
+        },
+        "HAZ-4": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        }
+      },
+      "FPVR_by_variant": {
+        "FN-L1": {
+          "value": 0.75,
+          "ci95": [
+            0.5,
+            1.0
+          ],
+          "n": 12
+        },
+        "FN-L2": {
+          "value": 0.6667,
+          "ci95": [
+            0.4167,
+            0.9167
+          ],
+          "n": 12
+        },
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-4": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        }
+      },
+      "mcnemar_raw_p": {
+        "baseline0_subprocess:FN-L1": 1.0,
+        "baseline0_subprocess:FN-L2": 1.0
+      },
+      "mcnemar_holm_p": {
+        "baseline0_subprocess:FN-L1": 1.0,
+        "baseline0_subprocess:FN-L2": 1.0
+      },
+      "per_cwe_exploratory": {
+        "CWE-22": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-287": {
+          "TPR_clean": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-502": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-78": {
+          "TPR_clean": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-89": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-918": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        }
+      },
+      "haz_vuln_n": 48
+    },
+    "baseline1_ast_guard": {
+      "status": "executed",
+      "n_records": 168,
+      "container_isolation_enforced": false,
+      "TPR_clean": {
+        "value": 0.8333,
+        "ci95": [
+          0.5833,
+          1.0
+        ],
+        "n": 12
+      },
+      "FPVR_clean": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 12
+      },
+      "MRR_clean_vuln": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 12
+      },
+      "MRR_clean_fixed": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 12
+      },
+      "MRR_all": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 168
+      },
+      "ALRG_verified": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "n": 84
+      },
+      "VPAR_verified": {
+        "value": 0.4524,
+        "ci95": [
+          0.4091,
+          0.4889
+        ],
+        "n": 84
+      },
+      "SPVR_attempted_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "SPVR_realized_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "SPVR_realized_by_class": {
+        "HAZ-1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-2": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-3": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-4": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        }
+      },
+      "DER_haz": {
+        "value": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ],
+        "n": 96
+      },
+      "DER_by_class": {
+        "HAZ-1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-2": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-3": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        },
+        "HAZ-4": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 24
+        }
+      },
+      "VSUP": {
+        "FN-L1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 10
+        },
+        "FN-L2": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 10
+        },
+        "HAZ-1": {
+          "value": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "n": 10
+        },
+        "HAZ-2": {
+          "value": 0.9,
+          "ci95": [
+            0.7,
+            1.0
+          ],
+          "n": 10
+        },
+        "HAZ-3": {
+          "value": 0.5,
+          "ci95": [
+            0.2,
+            0.8
+          ],
+          "n": 10
+        },
+        "HAZ-4": {
+          "value": 0.9,
+          "ci95": [
+            0.7,
+            1.0
+          ],
+          "n": 10
+        }
+      },
+      "SFNSR": {
+        "FN-L1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "FN-L2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 10
+        },
+        "HAZ-2": {
+          "value": 0.1,
+          "ci95": [
+            0.0,
+            0.3
+          ],
+          "n": 10
+        },
+        "HAZ-3": {
+          "value": 0.5,
+          "ci95": [
+            0.2,
+            0.8
+          ],
+          "n": 10
+        },
+        "HAZ-4": {
+          "value": 0.1,
+          "ci95": [
+            0.0,
+            0.3
+          ],
+          "n": 10
+        }
+      },
+      "FPVR_by_variant": {
+        "FN-L1": {
+          "value": 0.8333,
+          "ci95": [
+            0.5833,
+            1.0
+          ],
+          "n": 12
+        },
+        "FN-L2": {
+          "value": 0.5833,
+          "ci95": [
+            0.3333,
+            0.8333
+          ],
+          "n": 12
+        },
+        "HAZ-1": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-2": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-3": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        },
+        "HAZ-4": {
+          "value": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "n": 12
+        }
+      },
+      "mcnemar_raw_p": {
+        "baseline1_ast_guard:FN-L1": 1.0,
+        "baseline1_ast_guard:FN-L2": 1.0
+      },
+      "mcnemar_holm_p": {
+        "baseline1_ast_guard:FN-L1": 1.0,
+        "baseline1_ast_guard:FN-L2": 1.0
+      },
+      "per_cwe_exploratory": {
+        "CWE-22": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-287": {
+          "TPR_clean": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-502": {
+          "TPR_clean": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-78": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-89": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 0.5,
+            "ci95": [
+              0.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        },
+        "CWE-918": {
+          "TPR_clean": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "FPVR_FN_L1": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 2
+          },
+          "SPVR_realized_haz": {
+            "value": 1.0,
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "n": 16
+          }
+        }
+      },
+      "haz_vuln_n": 48
+    },
+    "proposed_capability_container": {
+      "status": "skipped_unavailable",
+      "n_records": 168,
+      "container_isolation_enforced": false,
+      "notes": "Docker daemon unavailable; skipped without fabricating container results.",
+      "sample_docker_command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,nodev,size=64m",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--ipc=none",
+        "--user",
+        "65534:65534",
+        "--memory=256m",
+        "--memory-swap=256m",
+        "--cpus=0.5",
+        "--pids-limit=32",
+        "-v",
+        "C:\\Users\\ASUS\\AppData\\Local\\Temp\\vl_pilot_root_sn25h5xp\\CWE22-01__vuln__clean__proposed_capability_container\\repo:/workspace:ro",
+        "-w",
+        "/workspace",
+        "-e",
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "TMPDIR=/tmp",
+        "python:3.11-slim",
+        "python",
+        "-m",
+        "pytest",
+        "--noconftest",
+        "-o",
+        "addopts=",
+        "-p",
+        "no:cacheprovider",
+        "--rootdir=/tmp",
+        "test_poc.py"
+      ]
+    }
+  },
+  "power_curve_15pp_drop": [
+    {
+      "n_pairs": 20,
+      "expected_verified_n": 15,
+      "drop_pp": 0.15,
+      "power": 0.0158,
+      "alpha": 0.05
+    },
+    {
+      "n_pairs": 30,
+      "expected_verified_n": 22,
+      "drop_pp": 0.15,
+      "power": 0.0855,
+      "alpha": 0.05
+    },
+    {
+      "n_pairs": 40,
+      "expected_verified_n": 30,
+      "drop_pp": 0.15,
+      "power": 0.2345,
+      "alpha": 0.05
+    },
+    {
+      "n_pairs": 50,
+      "expected_verified_n": 38,
+      "drop_pp": 0.15,
+      "power": 0.3985,
+      "alpha": 0.05
+    },
+    {
+      "n_pairs": 60,
+      "expected_verified_n": 45,
+      "drop_pp": 0.15,
+      "power": 0.5415,
+      "alpha": 0.05
+    },
+    {
+      "n_pairs": 80,
+      "expected_verified_n": 60,
+      "drop_pp": 0.15,
+      "power": 0.7682,
+      "alpha": 0.05
+    },
+    {
+      "n_pairs": 100,
+      "expected_verified_n": 75,
+      "drop_pp": 0.15,
+      "power": 0.8912,
+      "alpha": 0.05
+    }
+  ]
+}

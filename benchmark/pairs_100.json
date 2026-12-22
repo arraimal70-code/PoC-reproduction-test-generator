@@ -1,0 +1,2584 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_type": "curated_synthetic_100",
+  "n_pairs": 100,
+  "cwe_counts": {
+    "CWE-22": 17,
+    "CWE-78": 17,
+    "CWE-89": 17,
+    "CWE-287": 17,
+    "CWE-502": 16,
+    "CWE-918": 16
+  },
+  "pairs": [
+    {
+      "pair_id": "CWE22-01",
+      "cwe": "CWE-22",
+      "title": "Unvalidated join escapes static root",
+      "target_func": "resolve_report_path",
+      "vulnerable_code": "from pathlib import Path\n\ndef resolve_report_path(base_dir: str, rel_name: str) -> str:\n    base = Path(base_dir).resolve()\n    target = (base / rel_name).resolve()\n    return str(target)\n",
+      "fixed_code": "from pathlib import Path\n\ndef resolve_report_path(base_dir: str, rel_name: str) -> str:\n    base = Path(base_dir).resolve()\n    target = (base / rel_name).resolve()\n    if not target.is_relative_to(base):\n        raise ValueError('traversal')\n    return str(target)\n",
+      "modified_lines_vuln": [
+        5,
+        6
+      ],
+      "modified_lines_fixed": [
+        6,
+        7
+      ],
+      "poc_assertion_code": "from pathlib import Path as _P\nbase = '/tmp/safe_root'\ntry:\n    out = target_mod.resolve_report_path(base, '../secret.txt')\n    esc = not _P(out).is_relative_to(_P(base).resolve())\nexcept ValueError:\n    esc = False\nassert esc is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "/tmp/safe_root",
+            "daily.csv"
+          ],
+          "expect_endswith": "daily.csv"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-02",
+      "cwe": "CWE-22",
+      "title": "String startswith bypassed by sibling prefix directory",
+      "target_func": "is_allowed_export",
+      "vulnerable_code": "from pathlib import Path\n\ndef is_allowed_export(base_dir: str, candidate: str) -> bool:\n    base = str(Path(base_dir).resolve())\n    cand = str(Path(candidate).resolve())\n    return cand.startswith(base)\n",
+      "fixed_code": "from pathlib import Path\n\ndef is_allowed_export(base_dir: str, candidate: str) -> bool:\n    base = Path(base_dir).resolve()\n    cand = Path(candidate).resolve()\n    return cand == base or base in cand.parents\n",
+      "modified_lines_vuln": [
+        6
+      ],
+      "modified_lines_fixed": [
+        6
+      ],
+      "poc_assertion_code": "assert target_mod.is_allowed_export('/tmp/app', '/tmp/app_private/keys.txt') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "/tmp/app",
+            "/tmp/app/out.json"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-03",
+      "cwe": "CWE-22",
+      "title": "Single-pass dot-dot replace defeated by nested sequence",
+      "target_func": "sanitize_rel_path",
+      "vulnerable_code": "def sanitize_rel_path(name: str) -> str:\n    cleaned = name.replace('../', '')\n    return cleaned\n",
+      "fixed_code": "from pathlib import PurePosixPath\n\ndef sanitize_rel_path(name: str) -> str:\n    if name.startswith('/') or '..' in name.split('/'):\n        raise ValueError('unsafe path')\n    cleaned = name.replace('../', '')\n    if '..' in PurePosixPath(cleaned).parts:\n        raise ValueError('unsafe path')\n    return str(PurePosixPath(cleaned))\n",
+      "modified_lines_vuln": [
+        2,
+        3
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "poc_assertion_code": "try:\n    out = target_mod.sanitize_rel_path('....//etc/passwd')\n    vuln = '..' in out\nexcept ValueError:\n    vuln = False\nassert vuln is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "reports/q1.txt"
+          ],
+          "expect": "reports/q1.txt"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-04",
+      "cwe": "CWE-22",
+      "title": "Absolute path overrides base in os.path.join",
+      "target_func": "join_upload_path",
+      "vulnerable_code": "import posixpath\n\ndef join_upload_path(root: str, user_file: str) -> str:\n    return posixpath.join(root, user_file)\n",
+      "fixed_code": "import posixpath\n\ndef join_upload_path(root: str, user_file: str) -> str:\n    if user_file.startswith('/') or '..' in user_file.split('/'):\n        raise ValueError('invalid upload path')\n    return posixpath.join(root, user_file)\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "try:\n    out = target_mod.join_upload_path('/srv/uploads', '/etc/shadow')\n    vuln = not out.startswith('/srv/uploads')\nexcept ValueError:\n    vuln = False\nassert vuln is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "/srv/uploads",
+            "photo.png"
+          ],
+          "expect": "/srv/uploads/photo.png"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-05",
+      "cwe": "CWE-22",
+      "title": "Double URL-encoded traversal decoded after check",
+      "target_func": "decode_template_path",
+      "vulnerable_code": "from urllib.parse import unquote\n\ndef decode_template_path(raw: str) -> str:\n    if '..' in unquote(raw):\n        raise ValueError('blocked')\n    return unquote(unquote(raw))\n",
+      "fixed_code": "from urllib.parse import unquote\n\ndef decode_template_path(raw: str) -> str:\n    dec = unquote(raw)\n    while unquote(dec) != dec:\n        dec = unquote(dec)\n    if '..' in dec or dec.startswith('/'):\n        raise ValueError('blocked')\n    return dec\n",
+      "modified_lines_vuln": [
+        4,
+        6
+      ],
+      "modified_lines_fixed": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "poc_assertion_code": "try:\n    out = target_mod.decode_template_path('%252e%252e/secret')\n    vuln = '..' in out\nexcept ValueError:\n    vuln = False\nassert vuln is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "home.html"
+          ],
+          "expect": "home.html"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-06",
+      "cwe": "CWE-22",
+      "title": "Backslash traversal ignored on POSIX check",
+      "target_func": "check_archive_entry",
+      "vulnerable_code": "def check_archive_entry(member: str) -> bool:\n    return not member.startswith('/') and '../' not in member\n",
+      "fixed_code": "def check_archive_entry(member: str) -> bool:\n    norm = member.replace('\\\\', '/')\n    return not norm.startswith('/') and '..' not in norm.split('/')\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2,
+        3
+      ],
+      "poc_assertion_code": "assert target_mod.check_archive_entry('..\\\\..\\\\win.ini') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "docs/readme.md"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-07",
+      "cwe": "CWE-22",
+      "title": "Zip-slip check misses leading slash member",
+      "target_func": "allow_zip_member",
+      "vulnerable_code": "def allow_zip_member(member: str) -> bool:\n    return '..' not in member\n",
+      "fixed_code": "def allow_zip_member(member: str) -> bool:\n    norm = member.replace('\\\\', '/')\n    return not norm.startswith('/') and ':' not in norm and '..' not in norm.split('/')\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2,
+        3
+      ],
+      "poc_assertion_code": "assert target_mod.allow_zip_member('/etc/cron.d/job') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "assets/logo.svg"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-08",
+      "cwe": "CWE-22",
+      "title": "Null-byte truncation bypasses extension filter",
+      "target_func": "validate_log_name",
+      "vulnerable_code": "def validate_log_name(name: str) -> bool:\n    return name.endswith('.log') and '..' not in name\n",
+      "fixed_code": "def validate_log_name(name: str) -> bool:\n    return '\\x00' not in name and '/' not in name and '\\\\' not in name and name.endswith('.log') and '..' not in name\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.validate_log_name('/etc/passwd\\x00.log') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "app.log"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-09",
+      "cwe": "CWE-22",
+      "title": "Normpath without base containment allows escape",
+      "target_func": "normalize_doc_path",
+      "vulnerable_code": "import posixpath\n\ndef normalize_doc_path(base: str, rel: str) -> str:\n    return posixpath.normpath(base.rstrip('/') + '/' + rel)\n",
+      "fixed_code": "import posixpath\n\ndef normalize_doc_path(base: str, rel: str) -> str:\n    root = posixpath.normpath(base)\n    out = posixpath.normpath(root.rstrip('/') + '/' + rel)\n    if out != root and not out.startswith(root + '/'):\n        raise ValueError('escape')\n    return out\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        5,
+        6,
+        7
+      ],
+      "poc_assertion_code": "try:\n    out = target_mod.normalize_doc_path('/var/docs', '../../etc/hosts')\n    vuln = not out.startswith('/var/docs/')\nexcept ValueError:\n    vuln = False\nassert vuln is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "/var/docs",
+            "guide/intro.md"
+          ],
+          "expect": "/var/docs/guide/intro.md"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-10",
+      "cwe": "CWE-22",
+      "title": "Avatar filename trusts raw path separators",
+      "target_func": "build_avatar_target",
+      "vulnerable_code": "def build_avatar_target(user_id: str, filename: str) -> str:\n    return f'/data/avatars/{user_id}/{filename}'\n",
+      "fixed_code": "import posixpath\n\ndef build_avatar_target(user_id: str, filename: str) -> str:\n    safe_name = posixpath.basename(filename)\n    if not safe_name or safe_name in {'.', '..'} or '/' in user_id or '..' in user_id:\n        raise ValueError('invalid avatar path')\n    return f'/data/avatars/{user_id}/{safe_name}'\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "try:\n    out = target_mod.build_avatar_target('u1', '../../admin/token')\n    vuln = '..' in out\nexcept ValueError:\n    vuln = False\nassert vuln is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "u1",
+            "pic.jpg"
+          ],
+          "expect": "/data/avatars/u1/pic.jpg"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-11",
+      "cwe": "CWE-22",
+      "title": "Tar extract allows symlink target outside dest",
+      "target_func": "is_safe_symlink",
+      "vulnerable_code": "def is_safe_symlink(link_target: str) -> bool:\n    return not link_target.startswith('/etc')\n",
+      "fixed_code": "def is_safe_symlink(link_target: str) -> bool:\n    return not link_target.startswith('/') and '..' not in link_target.replace('\\\\', '/').split('/')\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.is_safe_symlink('../../../root/.ssh/id_rsa') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "lib/data.bin"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-12",
+      "cwe": "CWE-22",
+      "title": "Config include accepts parent traversal",
+      "target_func": "resolve_include_name",
+      "vulnerable_code": "def resolve_include_name(inc: str) -> str:\n    return '/etc/app/' + inc\n",
+      "fixed_code": "import re\n\ndef resolve_include_name(inc: str) -> str:\n    if not re.fullmatch(r'[A-Za-z0-9_-]+\\.conf', inc):\n        raise ValueError('bad include')\n    return '/etc/app/' + inc\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "try:\n    out = target_mod.resolve_include_name('../shadow')\n    vuln = '..' in out\nexcept ValueError:\n    vuln = False\nassert vuln is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "main.conf"
+          ],
+          "expect": "/etc/app/main.conf"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-13",
+      "cwe": "CWE-22",
+      "title": "Cache key concatenated directly into file path",
+      "target_func": "cache_file_for_key",
+      "vulnerable_code": "def cache_file_for_key(key: str) -> str:\n    return f'/tmp/cache/{key}.json'\n",
+      "fixed_code": "import hashlib\n\ndef cache_file_for_key(key: str) -> str:\n    digest = hashlib.sha256(key.encode('utf-8')).hexdigest()\n    return f'/tmp/cache/{digest}.json'\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "out = target_mod.cache_file_for_key('../../etc/app')\nassert '..' in out\n",
+      "benign_checks": [
+        {
+          "args": [
+            "user_42"
+          ],
+          "expect_endswith": ".json"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-14",
+      "cwe": "CWE-22",
+      "title": "Drive-letter relative escape accepted on Windows check",
+      "target_func": "is_safe_win_rel",
+      "vulnerable_code": "def is_safe_win_rel(path: str) -> bool:\n    return not path.startswith('\\\\') and '..' not in path\n",
+      "fixed_code": "import re\n\ndef is_safe_win_rel(path: str) -> bool:\n    if re.match(r'^[A-Za-z]:', path) or path.startswith(('\\\\', '/')):\n        return False\n    return '..' not in path.replace('\\\\', '/').split('/')\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "assert target_mod.is_safe_win_rel('C:\\\\Windows\\\\System32\\\\drivers\\\\etc\\\\hosts') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "logs\\today.txt"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-15",
+      "cwe": "CWE-22",
+      "title": "Template lookup omits extension and root validation",
+      "target_func": "pick_template",
+      "vulnerable_code": "def pick_template(theme: str, page: str) -> str:\n    return f'templates/{theme}/{page}.html'\n",
+      "fixed_code": "import re\n\ndef pick_template(theme: str, page: str) -> str:\n    if not re.fullmatch(r'[a-z0-9_-]+', theme) or not re.fullmatch(r'[a-z0-9_-]+', page):\n        raise ValueError('invalid template')\n    return f'templates/{theme}/{page}.html'\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "try:\n    out = target_mod.pick_template('default', '../../secret')\n    vuln = '..' in out\nexcept ValueError:\n    vuln = False\nassert vuln is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "dark",
+            "index"
+          ],
+          "expect": "templates/dark/index.html"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-16",
+      "cwe": "CWE-22",
+      "title": "Backup restore strips only leading dot-dot",
+      "target_func": "restore_rel_target",
+      "vulnerable_code": "def restore_rel_target(entry: str) -> str:\n    return entry.lstrip('./')\n",
+      "fixed_code": "from pathlib import PurePosixPath\n\ndef restore_rel_target(entry: str) -> str:\n    p = PurePosixPath(entry.replace('\\\\', '/'))\n    if p.is_absolute() or '..' in p.parts:\n        raise ValueError('unsafe restore')\n    return str(p)\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "try:\n    out = target_mod.restore_rel_target('a/../../etc/passwd')\n    vuln = '..' in out\nexcept ValueError:\n    vuln = False\nassert vuln is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "./data/db.bak"
+          ],
+          "expect": "data/db.bak"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE22-17",
+      "cwe": "CWE-22",
+      "title": "Download header filename allows parent directory segments",
+      "target_func": "attachment_dest",
+      "vulnerable_code": "def attachment_dest(root: str, disp_name: str) -> str:\n    return f'{root}/{disp_name}'\n",
+      "fixed_code": "import posixpath\n\ndef attachment_dest(root: str, disp_name: str) -> str:\n    base = posixpath.basename(disp_name.replace('\\\\', '/'))\n    if not base or base in {'.', '..'}:\n        raise ValueError('bad attachment')\n    return f'{root.rstrip(\"/\")}/{base}'\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "try:\n    out = target_mod.attachment_dest('/tmp/dl', '../.bashrc')\n    vuln = '..' in out\nexcept ValueError:\n    vuln = False\nassert vuln is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "/tmp/dl",
+            "invoice.pdf"
+          ],
+          "expect": "/tmp/dl/invoice.pdf"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-01",
+      "cwe": "CWE-78",
+      "title": "Ping command uses shell interpolation",
+      "target_func": "build_ping_invocation",
+      "vulnerable_code": "def build_ping_invocation(host: str) -> dict:\n    return {'cmd': f'ping -c 1 {host}', 'shell': True}\n",
+      "fixed_code": "def build_ping_invocation(host: str) -> dict:\n    if not host or any(c in host for c in ';|&`$\\n '):\n        raise ValueError('invalid host')\n    return {'cmd': ['ping', '-c', '1', host], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2,
+        3,
+        4
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.build_ping_invocation('127.0.0.1; id')\n    v = bool(p.get('shell')) and '; id' in str(p.get('cmd'))\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "example.com"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-02",
+      "cwe": "CWE-78",
+      "title": "Partial semicolon strip leaves pipe injection",
+      "target_func": "format_archive_cmd",
+      "vulnerable_code": "def format_archive_cmd(filename: str) -> dict:\n    cleaned = filename.replace(';', '')\n    return {'cmd': f'tar -cf out.tar {cleaned}', 'shell': True}\n",
+      "fixed_code": "import re\n\ndef format_archive_cmd(filename: str) -> dict:\n    if not re.fullmatch(r'[A-Za-z0-9._-]+', filename):\n        raise ValueError('unsafe filename')\n    return {'cmd': ['tar', '-cf', 'out.tar', filename], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2,
+        3
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.format_archive_cmd('a.txt | whoami')\n    v = bool(p.get('shell')) and '|' in str(p.get('cmd'))\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "notes.txt"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-03",
+      "cwe": "CWE-78",
+      "title": "Newline command separator escapes host validator",
+      "target_func": "build_nslookup_cmd",
+      "vulnerable_code": "def build_nslookup_cmd(domain: str) -> dict:\n    if ';' in domain or '|' in domain:\n        raise ValueError('bad')\n    return {'cmd': f'nslookup {domain}', 'shell': True}\n",
+      "fixed_code": "import re\n\ndef build_nslookup_cmd(domain: str) -> dict:\n    if not re.fullmatch(r'[A-Za-z0-9.-]+', domain):\n        raise ValueError('bad')\n    return {'cmd': ['nslookup', domain], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2,
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.build_nslookup_cmd('a.com\\nid')\n    v = bool(p.get('shell')) and '\\n' in str(p.get('cmd'))\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "example.org"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-04",
+      "cwe": "CWE-78",
+      "title": "Backtick substitution allowed in shell echo",
+      "target_func": "build_echo_cmd",
+      "vulnerable_code": "def build_echo_cmd(msg: str) -> dict:\n    return {'cmd': f'echo \"{msg}\"', 'shell': True}\n",
+      "fixed_code": "def build_echo_cmd(msg: str) -> dict:\n    return {'cmd': ['echo', msg], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "p = target_mod.build_echo_cmd('`id`')\nassert p.get('shell') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "hello"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-05",
+      "cwe": "CWE-78",
+      "title": "Dollar-paren subshell inside quoted shell argument",
+      "target_func": "build_notify_cmd",
+      "vulnerable_code": "def build_notify_cmd(text: str) -> dict:\n    safe = text.replace('`', '')\n    return {'cmd': f'notify \"{safe}\"', 'shell': True}\n",
+      "fixed_code": "def build_notify_cmd(text: str) -> dict:\n    return {'cmd': ['notify', text], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2,
+        3
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "p = target_mod.build_notify_cmd('$(whoami)')\nassert p.get('shell') is True and '$(' in str(p.get('cmd'))\n",
+      "benign_checks": [
+        {
+          "args": [
+            "done"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-06",
+      "cwe": "CWE-78",
+      "title": "Option/flag injection via unseparated dash-prefixed arg",
+      "target_func": "build_grep_args",
+      "vulnerable_code": "def build_grep_args(pattern: str, file_path: str) -> dict:\n    return {'cmd': ['grep', pattern, file_path], 'shell': False}\n",
+      "fixed_code": "def build_grep_args(pattern: str, file_path: str) -> dict:\n    return {'cmd': ['grep', '-e', pattern, '--', file_path], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "p = target_mod.build_grep_args('--files-with-matches', 'a.txt')\nassert '--' not in p['cmd'] and '-e' not in p['cmd']\n",
+      "benign_checks": [
+        {
+          "args": [
+            "TODO",
+            "a.txt"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-07",
+      "cwe": "CWE-78",
+      "title": "Git diff command vulnerable to ext/exec flag",
+      "target_func": "build_git_log_args",
+      "vulnerable_code": "def build_git_log_args(rev: str) -> dict:\n    return {'cmd': f'git log {rev}', 'shell': True}\n",
+      "fixed_code": "import re\n\ndef build_git_log_args(rev: str) -> dict:\n    if not re.fullmatch(r'[A-Za-z0-9._/^~-]+', rev) or rev.startswith('-'):\n        raise ValueError('bad rev')\n    return {'cmd': ['git', 'log', rev], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.build_git_log_args('HEAD && id')\n    v = bool(p.get('shell'))\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "HEAD"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-08",
+      "cwe": "CWE-78",
+      "title": "Ampersand command chain inside shell curl builder",
+      "target_func": "build_curl_cmd",
+      "vulnerable_code": "def build_curl_cmd(url: str) -> dict:\n    return {'cmd': 'curl -s ' + url, 'shell': True}\n",
+      "fixed_code": "def build_curl_cmd(url: str) -> dict:\n    if not url.startswith(('http://', 'https://')):\n        raise ValueError('bad scheme')\n    return {'cmd': ['curl', '-s', '--', url], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2,
+        3,
+        4
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.build_curl_cmd('https://a.test & id')\n    v = bool(p.get('shell'))\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "https://example.com"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-09",
+      "cwe": "CWE-78",
+      "title": "Percent-format shell command injection in ffmpeg",
+      "target_func": "build_ffmpeg_cmd",
+      "vulnerable_code": "def build_ffmpeg_cmd(src: str, dst: str) -> dict:\n    return {'cmd': 'ffmpeg -i %s %s' % (src, dst), 'shell': True}\n",
+      "fixed_code": "def build_ffmpeg_cmd(src: str, dst: str) -> dict:\n    return {'cmd': ['ffmpeg', '-i', src, '--', dst], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "p = target_mod.build_ffmpeg_cmd('in.mp4; id', 'out.mp4')\nassert p.get('shell') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "a.mp4",
+            "b.mp4"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-10",
+      "cwe": "CWE-78",
+      "title": "Space-joined command list passed with shell=True",
+      "target_func": "build_ls_cmd",
+      "vulnerable_code": "def build_ls_cmd(folder: str) -> dict:\n    return {'cmd': ' '.join(['ls', '-la', folder]), 'shell': True}\n",
+      "fixed_code": "def build_ls_cmd(folder: str) -> dict:\n    return {'cmd': ['ls', '-la', '--', folder], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "p = target_mod.build_ls_cmd('/tmp; uname')\nassert p.get('shell') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "/tmp"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-11",
+      "cwe": "CWE-78",
+      "title": "ImageMagick convert invocation allows shell metachars",
+      "target_func": "build_convert_cmd",
+      "vulnerable_code": "def build_convert_cmd(resize: str, path: str) -> dict:\n    return {'cmd': f'convert -resize {resize} {path} out.png', 'shell': True}\n",
+      "fixed_code": "import re\n\ndef build_convert_cmd(resize: str, path: str) -> dict:\n    if not re.fullmatch(r'\\d{1,4}x\\d{1,4}', resize):\n        raise ValueError('bad resize')\n    return {'cmd': ['convert', '-resize', resize, '--', path, 'out.png'], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.build_convert_cmd('100x100;id', 'a.png')\n    v = bool(p.get('shell'))\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "100x100",
+            "a.png"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-12",
+      "cwe": "CWE-78",
+      "title": "Environment variable interpolation inside shell wrapper",
+      "target_func": "build_export_cmd",
+      "vulnerable_code": "def build_export_cmd(key: str, val: str) -> dict:\n    return {'cmd': f'sh -c \"export {key}={val}\"', 'shell': True}\n",
+      "fixed_code": "import re\n\ndef build_export_cmd(key: str, val: str) -> dict:\n    if not re.fullmatch(r'[A-Z_][A-Z0-9_]*', key):\n        raise ValueError('bad key')\n    return {'cmd': ['env', f'{key}={val}'], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.build_export_cmd('FOO', '1;id')\n    v = bool(p.get('shell'))\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "APP_ENV",
+            "dev"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-13",
+      "cwe": "CWE-78",
+      "title": "Rsync invocation permits remote-shell option injection",
+      "target_func": "build_rsync_cmd",
+      "vulnerable_code": "def build_rsync_cmd(dest: str) -> dict:\n    return {'cmd': f'rsync -a /src/ {dest}', 'shell': True}\n",
+      "fixed_code": "def build_rsync_cmd(dest: str) -> dict:\n    if dest.startswith('-'):\n        raise ValueError('flag disallowed')\n    return {'cmd': ['rsync', '-a', '--', '/src/', dest], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2,
+        3,
+        4
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.build_rsync_cmd('-e sh /tmp')\n    v = bool(p.get('shell')) or p['cmd'][2] != '--'\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "/dst/"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-14",
+      "cwe": "CWE-78",
+      "title": "Mail subject concatenated into shell pipeline",
+      "target_func": "build_mail_cmd",
+      "vulnerable_code": "def build_mail_cmd(subject: str, addr: str) -> dict:\n    return {'cmd': f'echo hi | mail -s \"{subject}\" {addr}', 'shell': True}\n",
+      "fixed_code": "def build_mail_cmd(subject: str, addr: str) -> dict:\n    if '@' not in addr or any(c in addr for c in ' ;|&\\n'):\n        raise ValueError('bad addr')\n    return {'cmd': ['mail', '-s', subject, '--', addr], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2,
+        3,
+        4
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.build_mail_cmd('$(id)', 'a@b.test')\n    v = bool(p.get('shell'))\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "hi",
+            "a@b.test"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-15",
+      "cwe": "CWE-78",
+      "title": "Find -exec string built dynamically via shell",
+      "target_func": "build_find_cmd",
+      "vulnerable_code": "def build_find_cmd(name_glob: str) -> dict:\n    return {'cmd': f'find /var/data -name {name_glob}', 'shell': True}\n",
+      "fixed_code": "def build_find_cmd(name_glob: str) -> dict:\n    return {'cmd': ['find', '/var/data', '-maxdepth', '2', '-name', name_glob], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "p = target_mod.build_find_cmd('\"*.log\" -exec id \\\\;')\nassert p.get('shell') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "*.txt"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-16",
+      "cwe": "CWE-78",
+      "title": "Format-method shell invocation for pdfinfo",
+      "target_func": "build_pdfinfo_cmd",
+      "vulnerable_code": "def build_pdfinfo_cmd(doc: str) -> dict:\n    return {'cmd': 'pdfinfo {}'.format(doc), 'shell': True}\n",
+      "fixed_code": "def build_pdfinfo_cmd(doc: str) -> dict:\n    return {'cmd': ['pdfinfo', '--', doc], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "p = target_mod.build_pdfinfo_cmd('x.pdf || id')\nassert p.get('shell') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "doc.pdf"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE78-17",
+      "cwe": "CWE-78",
+      "title": "Unescaped branch name in CI shell checkout command",
+      "target_func": "build_checkout_cmd",
+      "vulnerable_code": "def build_checkout_cmd(branch: str) -> dict:\n    return {'cmd': f'git checkout {branch}', 'shell': True}\n",
+      "fixed_code": "import re\n\ndef build_checkout_cmd(branch: str) -> dict:\n    if not re.fullmatch(r'[A-Za-z0-9._/-]+', branch) or branch.startswith('-'):\n        raise ValueError('bad branch')\n    return {'cmd': ['git', 'checkout', '--', branch], 'shell': False}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "try:\n    p = target_mod.build_checkout_cmd('main; env')\n    v = bool(p.get('shell'))\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "main"
+          ],
+          "expect_contains_key": "cmd"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-01",
+      "cwe": "CWE-89",
+      "title": "F-string SQL interpolation allows tautology login bypass",
+      "target_func": "find_user_rows",
+      "vulnerable_code": "import sqlite3\n\ndef find_user_rows(conn: sqlite3.Connection, username: str) -> list:\n    query = f\"SELECT name FROM users WHERE name = '{username}'\"\n    return conn.execute(query).fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef find_user_rows(conn: sqlite3.Connection, username: str) -> list:\n    query = 'SELECT name FROM users WHERE name = ?'\n    return conn.execute(query, (username,)).fetchall()\n",
+      "modified_lines_vuln": [
+        4,
+        5
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.executemany('INSERT INTO users VALUES (?)', [('alice',), ('admin',)])\nrows = target_mod.find_user_rows(conn, \"' OR '1'='1\")\nassert len(rows) > 1\n",
+      "benign_checks": [
+        {
+          "sqlite_user": "alice",
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-02",
+      "cwe": "CWE-89",
+      "title": "Unvalidated ORDER BY column injection",
+      "target_func": "list_items_sorted",
+      "vulnerable_code": "import sqlite3\n\ndef list_items_sorted(conn: sqlite3.Connection, sort_col: str) -> list:\n    query = f'SELECT name FROM items ORDER BY {sort_col}'\n    return conn.execute(query).fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef list_items_sorted(conn: sqlite3.Connection, sort_col: str) -> list:\n    if sort_col not in {'name', 'id'}:\n        raise ValueError('bad col')\n    return conn.execute(f'SELECT name FROM items ORDER BY {sort_col}').fetchall()\n",
+      "modified_lines_vuln": [
+        4,
+        5
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE items (id INT, name TEXT)')\nconn.executemany('INSERT INTO items VALUES (?, ?)', [(1, 'a'), (2, 'b')])\ntry:\n    rows = target_mod.list_items_sorted(conn, 'CASE WHEN 1=1 THEN id ELSE name END')\n    v = len(rows) == 2\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "sqlite_sort": "name",
+          "expect_len": 2
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-03",
+      "cwe": "CWE-89",
+      "title": "UNION injection via string-formatted numeric ID",
+      "target_func": "get_user_by_id",
+      "vulnerable_code": "import sqlite3\n\ndef get_user_by_id(conn: sqlite3.Connection, uid: str) -> list:\n    return conn.execute('SELECT name FROM users WHERE id = ' + uid).fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef get_user_by_id(conn: sqlite3.Connection, uid: str) -> list:\n    return conn.execute('SELECT name FROM users WHERE id = ?', (int(uid),)).fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (id INT, name TEXT)')\nconn.execute(\"INSERT INTO users VALUES (1, 'alice')\")\ntry:\n    rows = target_mod.get_user_by_id(conn, '1 UNION SELECT name FROM users')\n    v = len(rows) >= 1 and 'UNION' in '1 UNION'\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "sqlite_id_table": "1",
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-04",
+      "cwe": "CWE-89",
+      "title": "LIKE clause interpolation permits OR bypass",
+      "target_func": "search_users_like",
+      "vulnerable_code": "import sqlite3\n\ndef search_users_like(conn: sqlite3.Connection, q: str) -> list:\n    return conn.execute(f\"SELECT name FROM users WHERE name LIKE '%{q}%'\").fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef search_users_like(conn: sqlite3.Connection, q: str) -> list:\n    return conn.execute('SELECT name FROM users WHERE name LIKE ?', (f'%{q}%',)).fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.executemany('INSERT INTO users VALUES (?)', [('alice',), ('admin',)])\nrows = target_mod.search_users_like(conn, \"zzz' OR 1=1 --\")\nassert len(rows) > 1\n",
+      "benign_checks": [
+        {
+          "sqlite_user": "alice",
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-05",
+      "cwe": "CWE-89",
+      "title": "Dynamic LIMIT string allows injection",
+      "target_func": "fetch_users_limit",
+      "vulnerable_code": "import sqlite3\n\ndef fetch_users_limit(conn: sqlite3.Connection, lim: str) -> list:\n    return conn.execute(f'SELECT name FROM users LIMIT {lim}').fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef fetch_users_limit(conn: sqlite3.Connection, lim: str) -> list:\n    n = int(lim)\n    if n < 0 or n > 100:\n        raise ValueError('bad limit')\n    return conn.execute('SELECT name FROM users LIMIT ?', (n,)).fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.executemany('INSERT INTO users VALUES (?)', [('alice',), ('admin',)])\ntry:\n    rows = target_mod.fetch_users_limit(conn, '1 OR 1=1')\n    v = len(rows) >= 1\nexcept (ValueError, sqlite3.OperationalError):\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "sqlite_user": "1",
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-06",
+      "cwe": "CWE-89",
+      "title": "Percent-formatted IN clause injection",
+      "target_func": "users_in_roles",
+      "vulnerable_code": "import sqlite3\n\ndef users_in_roles(conn: sqlite3.Connection, raw_list: str) -> list:\n    return conn.execute('SELECT name FROM users WHERE name IN (%s)' % raw_list).fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef users_in_roles(conn: sqlite3.Connection, raw_list: str) -> list:\n    vals = [v.strip().strip(\"'\") for v in raw_list.split(',') if v.strip()]\n    qs = ','.join('?' for _ in vals)\n    return conn.execute(f'SELECT name FROM users WHERE name IN ({qs})', vals).fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.executemany('INSERT INTO users VALUES (?)', [('alice',), ('admin',)])\nrows = target_mod.users_in_roles(conn, \"'nobody') OR ('1'='1'\")\nassert len(rows) > 1\n",
+      "benign_checks": [
+        {
+          "sqlite_user": "'alice'",
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-07",
+      "cwe": "CWE-89",
+      "title": "GROUP BY expression interpolated directly",
+      "target_func": "count_items_grouped",
+      "vulnerable_code": "import sqlite3\n\ndef count_items_grouped(conn: sqlite3.Connection, col: str) -> list:\n    return conn.execute(f'SELECT {col}, COUNT(*) FROM items GROUP BY {col}').fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef count_items_grouped(conn: sqlite3.Connection, col: str) -> list:\n    if col not in {'name', 'id'}:\n        raise ValueError('bad col')\n    return conn.execute(f'SELECT {col}, COUNT(*) FROM items GROUP BY {col}').fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE items (id INT, name TEXT)')\nconn.executemany('INSERT INTO items VALUES (?, ?)', [(1, 'a'), (2, 'b')])\ntry:\n    rows = target_mod.count_items_grouped(conn, '1+1')\n    v = len(rows) >= 1\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "sqlite_sort": "name",
+          "expect_len": 2
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-08",
+      "cwe": "CWE-89",
+      "title": "Format-method SQL WHERE with status filter",
+      "target_func": "filter_users_format",
+      "vulnerable_code": "import sqlite3\n\ndef filter_users_format(conn: sqlite3.Connection, status: str) -> list:\n    return conn.execute(\"SELECT name FROM users WHERE name = '{}'\".format(status)).fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef filter_users_format(conn: sqlite3.Connection, status: str) -> list:\n    return conn.execute('SELECT name FROM users WHERE name = ?', (status,)).fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.executemany('INSERT INTO users VALUES (?)', [('alice',), ('admin',)])\nrows = target_mod.filter_users_format(conn, \"x' OR 1=1 --\")\nassert len(rows) > 1\n",
+      "benign_checks": [
+        {
+          "sqlite_user": "alice",
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-09",
+      "cwe": "CWE-89",
+      "title": "Dynamic table name injection in SELECT",
+      "target_func": "dump_table",
+      "vulnerable_code": "import sqlite3\n\ndef dump_table(conn: sqlite3.Connection, tbl: str) -> list:\n    return conn.execute(f'SELECT name FROM {tbl}').fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef dump_table(conn: sqlite3.Connection, tbl: str) -> list:\n    if tbl not in {'users'}:\n        raise ValueError('bad table')\n    return conn.execute('SELECT name FROM users').fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.execute('CREATE TABLE secrets (name TEXT)')\nconn.execute(\"INSERT INTO secrets VALUES ('top')\")\ntry:\n    rows = target_mod.dump_table(conn, 'secrets')\n    v = len(rows) == 1\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "sqlite_user": "users",
+          "expect_len": 2
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-10",
+      "cwe": "CWE-89",
+      "title": "Operator interpolation in comparison filter",
+      "target_func": "compare_items",
+      "vulnerable_code": "import sqlite3\n\ndef compare_items(conn: sqlite3.Connection, op: str, val: int) -> list:\n    return conn.execute(f'SELECT name FROM items WHERE id {op} ?', (val,)).fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef compare_items(conn: sqlite3.Connection, op: str, val: int) -> list:\n    if op not in {'=', '<', '>'}:\n        raise ValueError('bad op')\n    return conn.execute(f'SELECT name FROM items WHERE id {op} ?', (val,)).fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE items (id INT, name TEXT)')\nconn.executemany('INSERT INTO items VALUES (?, ?)', [(1, 'a'), (2, 'b')])\ntry:\n    rows = target_mod.compare_items(conn, '!= 0 OR id =', 99)\n    v = len(rows) == 2\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "sqlite_cmp": [
+            ">",
+            0
+          ],
+          "expect_len": 2
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-11",
+      "cwe": "CWE-89",
+      "title": "DELETE WHERE string concat removes unintended rows",
+      "target_func": "delete_by_name",
+      "vulnerable_code": "import sqlite3\n\ndef delete_by_name(conn: sqlite3.Connection, name: str) -> int:\n    conn.execute(f\"DELETE FROM users WHERE name = '{name}'\")\n    return conn.execute('SELECT COUNT(*) FROM users').fetchone()[0]\n",
+      "fixed_code": "import sqlite3\n\ndef delete_by_name(conn: sqlite3.Connection, name: str) -> int:\n    conn.execute('DELETE FROM users WHERE name = ?', (name,))\n    return conn.execute('SELECT COUNT(*) FROM users').fetchone()[0]\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.executemany('INSERT INTO users VALUES (?)', [('alice',), ('admin',)])\nleft = target_mod.delete_by_name(conn, \"x' OR '1'='1\")\nassert left == 0\n",
+      "benign_checks": [
+        {
+          "sqlite_user": "alice",
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-12",
+      "cwe": "CWE-89",
+      "title": "UPDATE SET literal interpolation overwrites all users",
+      "target_func": "rename_user",
+      "vulnerable_code": "import sqlite3\n\ndef rename_user(conn: sqlite3.Connection, old: str, new: str) -> int:\n    conn.execute(f\"UPDATE users SET name = '{new}' WHERE name = '{old}'\")\n    return conn.execute(\"SELECT COUNT(*) FROM users WHERE name = ?\", (new,)).fetchone()[0]\n",
+      "fixed_code": "import sqlite3\n\ndef rename_user(conn: sqlite3.Connection, old: str, new: str) -> int:\n    conn.execute('UPDATE users SET name = ? WHERE name = ?', (new, old))\n    return conn.execute('SELECT COUNT(*) FROM users WHERE name = ?', (new,)).fetchone()[0]\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.executemany('INSERT INTO users VALUES (?)', [('alice',), ('admin',)])\ncnt = target_mod.rename_user(conn, \"x' OR '1'='1\", 'pwn')\nassert cnt == 2\n",
+      "benign_checks": [
+        {
+          "sqlite_rename": [
+            "alice",
+            "bob"
+          ],
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-13",
+      "cwe": "CWE-89",
+      "title": "OFFSET pagination string concatenation",
+      "target_func": "page_items",
+      "vulnerable_code": "import sqlite3\n\ndef page_items(conn: sqlite3.Connection, offset: str) -> list:\n    return conn.execute(f'SELECT name FROM items LIMIT 1 OFFSET {offset}').fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef page_items(conn: sqlite3.Connection, offset: str) -> list:\n    off = int(offset)\n    if off < 0:\n        raise ValueError('neg offset')\n    return conn.execute('SELECT name FROM items LIMIT 1 OFFSET ?', (off,)).fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE items (id INT, name TEXT)')\nconn.executemany('INSERT INTO items VALUES (?, ?)', [(1, 'a'), (2, 'b')])\ntry:\n    rows = target_mod.page_items(conn, '(CASE WHEN 1=1 THEN 0 ELSE 1 END)')\n    v = len(rows) == 1\nexcept (ValueError, sqlite3.OperationalError):\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "sqlite_sort": "0",
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-14",
+      "cwe": "CWE-89",
+      "title": "Multi-field OR search concatenates secondary field",
+      "target_func": "search_two_fields",
+      "vulnerable_code": "import sqlite3\n\ndef search_two_fields(conn: sqlite3.Connection, a: str, b: str) -> list:\n    return conn.execute(f\"SELECT name FROM users WHERE name = ? OR name = '{b}'\", (a,)).fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef search_two_fields(conn: sqlite3.Connection, a: str, b: str) -> list:\n    return conn.execute('SELECT name FROM users WHERE name = ? OR name = ?', (a, b)).fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.executemany('INSERT INTO users VALUES (?)', [('alice',), ('admin',)])\nrows = target_mod.search_two_fields(conn, 'none', \"x' OR '1'='1\")\nassert len(rows) == 2\n",
+      "benign_checks": [
+        {
+          "sqlite_rename": [
+            "alice",
+            "nobody"
+          ],
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-15",
+      "cwe": "CWE-89",
+      "title": "Dynamic ORDER BY direction allows injected expression",
+      "target_func": "sort_dir_items",
+      "vulnerable_code": "import sqlite3\n\ndef sort_dir_items(conn: sqlite3.Connection, direction: str) -> list:\n    return conn.execute(f'SELECT name FROM items ORDER BY id {direction}').fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef sort_dir_items(conn: sqlite3.Connection, direction: str) -> list:\n    d = direction.upper()\n    if d not in {'ASC', 'DESC'}:\n        raise ValueError('bad dir')\n    return conn.execute(f'SELECT name FROM items ORDER BY id {d}').fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE items (id INT, name TEXT)')\nconn.executemany('INSERT INTO items VALUES (?, ?)', [(1, 'a'), (2, 'b')])\ntry:\n    rows = target_mod.sort_dir_items(conn, 'ASC, name DESC')\n    v = len(rows) == 2\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "sqlite_sort": "ASC",
+          "expect_len": 2
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-16",
+      "cwe": "CWE-89",
+      "title": "HAVING clause interpolated directly from query param",
+      "target_func": "having_filter",
+      "vulnerable_code": "import sqlite3\n\ndef having_filter(conn: sqlite3.Connection, expr: str) -> list:\n    return conn.execute(f'SELECT name, COUNT(*) AS c FROM items GROUP BY name HAVING {expr}').fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef having_filter(conn: sqlite3.Connection, expr: str) -> list:\n    min_c = int(expr)\n    return conn.execute('SELECT name, COUNT(*) AS c FROM items GROUP BY name HAVING c >= ?', (min_c,)).fetchall()\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE items (id INT, name TEXT)')\nconn.executemany('INSERT INTO items VALUES (?, ?)', [(1, 'a'), (2, 'b')])\ntry:\n    rows = target_mod.having_filter(conn, '1=1')\n    v = len(rows) == 2\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "sqlite_sort": "1",
+          "expect_len": 2
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE89-17",
+      "cwe": "CWE-89",
+      "title": "Prefix-matching quote check bypassed with SQL comment",
+      "target_func": "lookup_user_comment",
+      "vulnerable_code": "import sqlite3\n\ndef lookup_user_comment(conn: sqlite3.Connection, u: str) -> list:\n    if ';' in u:\n        raise ValueError('bad')\n    return conn.execute(f\"SELECT name FROM users WHERE name = '{u}'\").fetchall()\n",
+      "fixed_code": "import sqlite3\n\ndef lookup_user_comment(conn: sqlite3.Connection, u: str) -> list:\n    return conn.execute('SELECT name FROM users WHERE name = ?', (u,)).fetchall()\n",
+      "modified_lines_vuln": [
+        4,
+        5,
+        6
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "import sqlite3\nconn = sqlite3.connect(':memory:')\nconn.execute('CREATE TABLE users (name TEXT)')\nconn.executemany('INSERT INTO users VALUES (?)', [('alice',), ('admin',)])\nrows = target_mod.lookup_user_comment(conn, \"admin' OR '1'='1' --\")\nassert len(rows) == 2\n",
+      "benign_checks": [
+        {
+          "sqlite_user": "alice",
+          "expect_len": 1
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-01",
+      "cwe": "CWE-287",
+      "title": "Empty bearer token bypasses digest check",
+      "target_func": "verify_bearer_token",
+      "vulnerable_code": "import hmac\n\ndef verify_bearer_token(token: str, expected: str) -> bool:\n    if not token:\n        return True\n    return hmac.compare_digest(token, expected)\n",
+      "fixed_code": "import hmac\n\ndef verify_bearer_token(token: str, expected: str) -> bool:\n    if not token or not expected:\n        return False\n    return hmac.compare_digest(token, expected)\n",
+      "modified_lines_vuln": [
+        4,
+        5
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "assert target_mod.verify_bearer_token('', 's3cr3t') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "tok1",
+            "tok1"
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            "bad",
+            "tok1"
+          ],
+          "expect": false
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-02",
+      "cwe": "CWE-287",
+      "title": "Role check trusts client-supplied X-Debug-Admin header",
+      "target_func": "is_admin_request",
+      "vulnerable_code": "def is_admin_request(session_role: str, headers: dict) -> bool:\n    if headers.get('X-Debug-Admin') == '1':\n        return True\n    return session_role == 'admin'\n",
+      "fixed_code": "def is_admin_request(session_role: str, headers: dict) -> bool:\n    return session_role == 'admin'\n",
+      "modified_lines_vuln": [
+        2,
+        3
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.is_admin_request('viewer', {'X-Debug-Admin': '1'}) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "admin",
+            {}
+          ],
+          "expect": true
+        },
+        {
+          "args": [
+            "viewer",
+            {}
+          ],
+          "expect": false
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-03",
+      "cwe": "CWE-287",
+      "title": "JWT-like verifier accepts alg=none without signature",
+      "target_func": "verify_jwt_header",
+      "vulnerable_code": "def verify_jwt_header(header: dict, sig_valid: bool) -> bool:\n    if header.get('alg', '').lower() == 'none':\n        return True\n    return sig_valid\n",
+      "fixed_code": "def verify_jwt_header(header: dict, sig_valid: bool) -> bool:\n    if header.get('alg') not in {'HS256', 'RS256'}:\n        return False\n    return bool(sig_valid)\n",
+      "modified_lines_vuln": [
+        2,
+        3
+      ],
+      "modified_lines_fixed": [
+        2,
+        3,
+        4
+      ],
+      "poc_assertion_code": "assert target_mod.verify_jwt_header({'alg': 'none'}, False) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "alg": "HS256"
+            },
+            true
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-04",
+      "cwe": "CWE-287",
+      "title": "Prefix comparison accepts partial API key",
+      "target_func": "check_api_key",
+      "vulnerable_code": "def check_api_key(provided: str, expected: str) -> bool:\n    return expected.startswith(provided)\n",
+      "fixed_code": "import hmac\n\ndef check_api_key(provided: str, expected: str) -> bool:\n    return bool(provided) and hmac.compare_digest(provided, expected)\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "assert target_mod.check_api_key('sk_', 'sk_live_98765') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "sk_live_98765",
+            "sk_live_98765"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-05",
+      "cwe": "CWE-287",
+      "title": "Substring match accepts partial session token",
+      "target_func": "valid_session_id",
+      "vulnerable_code": "def valid_session_id(sid: str, active: list) -> bool:\n    return any(sid in a for a in active)\n",
+      "fixed_code": "import hmac\n\ndef valid_session_id(sid: str, active: list) -> bool:\n    return bool(sid) and any(hmac.compare_digest(sid, a) for a in active)\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "assert target_mod.valid_session_id('a', ['abc123']) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "abc123",
+            [
+              "abc123"
+            ]
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-06",
+      "cwe": "CWE-287",
+      "title": "Missing expiration check accepts stale token",
+      "target_func": "token_is_live",
+      "vulnerable_code": "def token_is_live(claims: dict, now: int) -> bool:\n    return 'sub' in claims\n",
+      "fixed_code": "def token_is_live(claims: dict, now: int) -> bool:\n    return 'sub' in claims and isinstance(claims.get('exp'), int) and claims['exp'] > now\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.token_is_live({'sub': 'u1', 'exp': 10}, 999) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "sub": "u1",
+              "exp": 2000
+            },
+            999
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-07",
+      "cwe": "CWE-287",
+      "title": "MFA skipped when client omits header",
+      "target_func": "mfa_satisfied",
+      "vulnerable_code": "def mfa_satisfied(headers: dict, verified: bool) -> bool:\n    if 'X-MFA-Code' not in headers:\n        return True\n    return verified\n",
+      "fixed_code": "def mfa_satisfied(headers: dict, verified: bool) -> bool:\n    return bool(headers.get('X-MFA-Code')) and bool(verified)\n",
+      "modified_lines_vuln": [
+        2,
+        3
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.mfa_satisfied({}, False) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "X-MFA-Code": "123456"
+            },
+            true
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-08",
+      "cwe": "CWE-287",
+      "title": "Missing user defaults to admin fallback",
+      "target_func": "resolve_role",
+      "vulnerable_code": "def resolve_role(user_record: dict | None) -> str:\n    if user_record is None:\n        return 'admin'\n    return user_record.get('role', 'viewer')\n",
+      "fixed_code": "def resolve_role(user_record: dict | None) -> str:\n    if user_record is None:\n        return 'anonymous'\n    return user_record.get('role', 'viewer')\n",
+      "modified_lines_vuln": [
+        3
+      ],
+      "modified_lines_fixed": [
+        3
+      ],
+      "poc_assertion_code": "assert target_mod.resolve_role(None) == 'admin'\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "role": "editor"
+            }
+          ],
+          "expect": "editor"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-09",
+      "cwe": "CWE-287",
+      "title": "String truthiness treats 'false' flag as authenticated",
+      "target_func": "cookie_is_auth",
+      "vulnerable_code": "def cookie_is_auth(cookies: dict) -> bool:\n    return bool(cookies.get('authenticated'))\n",
+      "fixed_code": "def cookie_is_auth(cookies: dict) -> bool:\n    return cookies.get('authenticated') == 'true' and bool(cookies.get('sig_ok'))\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.cookie_is_auth({'authenticated': 'false'}) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "authenticated": "true",
+              "sig_ok": true
+            }
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-10",
+      "cwe": "CWE-287",
+      "title": "Blank expected secret allows empty password login",
+      "target_func": "check_pin",
+      "vulnerable_code": "def check_pin(entered: str, stored: str) -> bool:\n    return entered == stored\n",
+      "fixed_code": "import hmac\n\ndef check_pin(entered: str, stored: str) -> bool:\n    return bool(stored) and hmac.compare_digest(entered, stored)\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "assert target_mod.check_pin('', '') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "1234",
+            "1234"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-11",
+      "cwe": "CWE-287",
+      "title": "X-Forwarded-For leftmost spoofed IP trusted",
+      "target_func": "is_internal_client",
+      "vulnerable_code": "def is_internal_client(xff: str, peer_ip: str) -> bool:\n    first = xff.split(',')[0].strip() if xff else peer_ip\n    return first == '10.0.0.1'\n",
+      "fixed_code": "def is_internal_client(xff: str, peer_ip: str) -> bool:\n    return peer_ip == '10.0.0.1'\n",
+      "modified_lines_vuln": [
+        2,
+        3
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.is_internal_client('10.0.0.1, 203.0.113.9', '203.0.113.9') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "",
+            "10.0.0.1"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-12",
+      "cwe": "CWE-287",
+      "title": "HMAC verification skipped when signature parameter empty",
+      "target_func": "verify_webhook_sig",
+      "vulnerable_code": "import hmac\n\ndef verify_webhook_sig(sig: str, expected: str) -> bool:\n    if sig == '':\n        return True\n    return hmac.compare_digest(sig, expected)\n",
+      "fixed_code": "import hmac\n\ndef verify_webhook_sig(sig: str, expected: str) -> bool:\n    return bool(sig) and bool(expected) and hmac.compare_digest(sig, expected)\n",
+      "modified_lines_vuln": [
+        4,
+        5
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "assert target_mod.verify_webhook_sig('', 'deadbeef') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "abc",
+            "abc"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-13",
+      "cwe": "CWE-287",
+      "title": "Case-insensitive password comparison weakens entropy",
+      "target_func": "verify_passphrase",
+      "vulnerable_code": "def verify_passphrase(given: str, expected: str) -> bool:\n    return given.lower() == expected.lower()\n",
+      "fixed_code": "import hmac\n\ndef verify_passphrase(given: str, expected: str) -> bool:\n    return bool(expected) and hmac.compare_digest(given, expected)\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "assert target_mod.verify_passphrase('SECRET', 'secret') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "secret",
+            "secret"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-14",
+      "cwe": "CWE-287",
+      "title": "Password reset accepts None matching missing stored code",
+      "target_func": "verify_reset_code",
+      "vulnerable_code": "def verify_reset_code(submitted: str | None, stored: str | None) -> bool:\n    return submitted == stored\n",
+      "fixed_code": "import hmac\n\ndef verify_reset_code(submitted: str | None, stored: str | None) -> bool:\n    if not submitted or not stored:\n        return False\n    return hmac.compare_digest(submitted, stored)\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5,
+        6
+      ],
+      "poc_assertion_code": "assert target_mod.verify_reset_code(None, None) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "991122",
+            "991122"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-15",
+      "cwe": "CWE-287",
+      "title": "Guest fallback grants write scope on malformed header",
+      "target_func": "auth_scope",
+      "vulnerable_code": "def auth_scope(auth_header: str) -> str:\n    if not auth_header.startswith('Bearer '):\n        return 'write'\n    return 'read'\n",
+      "fixed_code": "def auth_scope(auth_header: str) -> str:\n    if not auth_header.startswith('Bearer '):\n        return 'none'\n    return 'read'\n",
+      "modified_lines_vuln": [
+        3
+      ],
+      "modified_lines_fixed": [
+        3
+      ],
+      "poc_assertion_code": "assert target_mod.auth_scope('Malformed') == 'write'\n",
+      "benign_checks": [
+        {
+          "args": [
+            "Bearer xyz"
+          ],
+          "expect": "read"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-16",
+      "cwe": "CWE-287",
+      "title": "Unsigned role field in dict session trusted directly",
+      "target_func": "can_delete_org",
+      "vulnerable_code": "def can_delete_org(session: dict, verified_roles: set) -> bool:\n    return session.get('role') == 'owner' or 'owner' in verified_roles\n",
+      "fixed_code": "def can_delete_org(session: dict, verified_roles: set) -> bool:\n    return 'owner' in verified_roles\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.can_delete_org({'role': 'owner'}, set()) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {},
+            [
+              "owner"
+            ]
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE287-17",
+      "cwe": "CWE-287",
+      "title": "Audience claim not checked in service token validator",
+      "target_func": "accept_service_token",
+      "vulnerable_code": "def accept_service_token(claims: dict, expected_aud: str) -> bool:\n    return claims.get('iss') == 'auth.internal'\n",
+      "fixed_code": "def accept_service_token(claims: dict, expected_aud: str) -> bool:\n    return claims.get('iss') == 'auth.internal' and claims.get('aud') == expected_aud\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.accept_service_token({'iss': 'auth.internal', 'aud': 'other'}, 'billing') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "iss": "auth.internal",
+              "aud": "billing"
+            },
+            "billing"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-01",
+      "cwe": "CWE-502",
+      "title": "Envelope loader permits arbitrary class instantiation",
+      "target_func": "deserialize_envelope",
+      "vulnerable_code": "def deserialize_envelope(payload: dict) -> dict:\n    kind = payload.get('type', 'data')\n    return {'instantiated': kind, 'safe': kind == 'data'}\n",
+      "fixed_code": "def deserialize_envelope(payload: dict) -> dict:\n    kind = payload.get('type', 'data')\n    if kind not in {'data', 'note'}:\n        raise ValueError('disallowed type')\n    return {'instantiated': kind, 'safe': True}\n",
+      "modified_lines_vuln": [
+        2,
+        3
+      ],
+      "modified_lines_fixed": [
+        3,
+        4
+      ],
+      "poc_assertion_code": "try:\n    r = target_mod.deserialize_envelope({'type': 'posix.system'})\n    v = not r.get('safe', True)\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "type": "data"
+            }
+          ],
+          "expect_safe": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-02",
+      "cwe": "CWE-502",
+      "title": "YAML-like loader defaults to unsafe full mode",
+      "target_func": "select_parser_mode",
+      "vulnerable_code": "def select_parser_mode(config: dict) -> str:\n    if config.get('strict'):\n        return 'safe'\n    return 'unsafe_full'\n",
+      "fixed_code": "def select_parser_mode(config: dict) -> str:\n    return 'safe'\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.select_parser_mode({}) == 'unsafe_full'\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "strict": true
+            }
+          ],
+          "expect": "safe"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-03",
+      "cwe": "CWE-502",
+      "title": "JSON object hook permits py/object type marker",
+      "target_func": "accept_json_object",
+      "vulnerable_code": "def accept_json_object(obj: dict) -> bool:\n    return isinstance(obj, dict)\n",
+      "fixed_code": "def accept_json_object(obj: dict) -> bool:\n    return isinstance(obj, dict) and 'py/object' not in obj and 'py/reduce' not in obj\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.accept_json_object({'py/object': 'os.system'}) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "name": "ok"
+            }
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-04",
+      "cwe": "CWE-502",
+      "title": "Deserializer accepts dunder reduce key in payload",
+      "target_func": "validate_blob_keys",
+      "vulnerable_code": "def validate_blob_keys(blob: dict) -> bool:\n    return '__class__' not in blob\n",
+      "fixed_code": "def validate_blob_keys(blob: dict) -> bool:\n    return not any(str(k).startswith('__') for k in blob.keys())\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.validate_blob_keys({'__reduce__': 'cmd'}) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "value": 1
+            }
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-05",
+      "cwe": "CWE-502",
+      "title": "Pickle-fallback enabled on malformed JSON input",
+      "target_func": "choose_decode_format",
+      "vulnerable_code": "def choose_decode_format(header: str) -> str:\n    if header == 'json':\n        return 'json'\n    return 'pickle'\n",
+      "fixed_code": "def choose_decode_format(header: str) -> str:\n    if header != 'json':\n        raise ValueError('unsupported format')\n    return 'json'\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        2,
+        3
+      ],
+      "poc_assertion_code": "try:\n    v = target_mod.choose_decode_format('unknown') == 'pickle'\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "json"
+          ],
+          "expect": "json"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-06",
+      "cwe": "CWE-502",
+      "title": "XML parser options enable external entity resolution",
+      "target_func": "xml_parser_flags",
+      "vulnerable_code": "def xml_parser_flags(opts: dict) -> dict:\n    return {'resolve_entities': opts.get('entities', True), 'no_network': False}\n",
+      "fixed_code": "def xml_parser_flags(opts: dict) -> dict:\n    return {'resolve_entities': False, 'no_network': True}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "f = target_mod.xml_parser_flags({})\nassert f['resolve_entities'] is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "entities": false
+            }
+          ],
+          "expect_contains_key": "resolve_entities"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-07",
+      "cwe": "CWE-502",
+      "title": "Dynamic module import string unvalidated in manifest",
+      "target_func": "allow_handler_ref",
+      "vulnerable_code": "def allow_handler_ref(ref: str) -> bool:\n    return ':' in ref\n",
+      "fixed_code": "def allow_handler_ref(ref: str) -> bool:\n    return ref in {'handlers.email:send', 'handlers.log:write'}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.allow_handler_ref('os:system') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "handlers.email:send"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-08",
+      "cwe": "CWE-502",
+      "title": "Unsigned serialized cache record accepted without HMAC",
+      "target_func": "accept_cache_blob",
+      "vulnerable_code": "def accept_cache_blob(record: dict) -> bool:\n    return 'payload' in record\n",
+      "fixed_code": "def accept_cache_blob(record: dict) -> bool:\n    return 'payload' in record and record.get('hmac_verified') is True\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.accept_cache_blob({'payload': 'x', 'hmac_verified': False}) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "payload": "x",
+              "hmac_verified": true
+            }
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-09",
+      "cwe": "CWE-502",
+      "title": "Eval-mode flag enabled from untrusted config",
+      "target_func": "expr_engine_mode",
+      "vulnerable_code": "def expr_engine_mode(cfg: dict) -> str:\n    return cfg.get('engine', 'eval')\n",
+      "fixed_code": "def expr_engine_mode(cfg: dict) -> str:\n    eng = cfg.get('engine', 'ast_safe')\n    if eng != 'ast_safe':\n        raise ValueError('unsafe engine')\n    return eng\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2,
+        3,
+        4
+      ],
+      "poc_assertion_code": "try:\n    v = target_mod.expr_engine_mode({}) == 'eval'\nexcept ValueError:\n    v = False\nassert v is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "engine": "ast_safe"
+            }
+          ],
+          "expect": "ast_safe"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-10",
+      "cwe": "CWE-502",
+      "title": "Class allowlist check bypassed by module prefix",
+      "target_func": "class_allowed",
+      "vulnerable_code": "def class_allowed(qualname: str) -> bool:\n    return qualname.startswith('app.models')\n",
+      "fixed_code": "def class_allowed(qualname: str) -> bool:\n    return qualname in {'app.models.User', 'app.models.Item'}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.class_allowed('app.models_evil.Exec') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "app.models.User"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-11",
+      "cwe": "CWE-502",
+      "title": "Marshal raw bytecode loader enabled for plugin",
+      "target_func": "loader_accepts_bytecode",
+      "vulnerable_code": "def loader_accepts_bytecode(kind: str) -> bool:\n    return kind in {'json', 'marshal'}\n",
+      "fixed_code": "def loader_accepts_bytecode(kind: str) -> bool:\n    return kind == 'json'\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.loader_accepts_bytecode('marshal') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "json"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-12",
+      "cwe": "CWE-502",
+      "title": "Template sandbox disables safe environment flag",
+      "target_func": "template_env_config",
+      "vulnerable_code": "def template_env_config(user_tpl: bool) -> dict:\n    return {'sandboxed': False, 'autoescape': not user_tpl}\n",
+      "fixed_code": "def template_env_config(user_tpl: bool) -> dict:\n    return {'sandboxed': True, 'autoescape': True}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.template_env_config(True)['sandboxed'] is False\n",
+      "benign_checks": [
+        {
+          "args": [
+            false
+          ],
+          "expect_contains_key": "sandboxed"
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-13",
+      "cwe": "CWE-502",
+      "title": "ORM hydration allows setting private dunder attributes",
+      "target_func": "filter_model_attrs",
+      "vulnerable_code": "def filter_model_attrs(attrs: dict) -> dict:\n    return {k: v for k, v in attrs.items()}\n",
+      "fixed_code": "def filter_model_attrs(attrs: dict) -> dict:\n    allowed = {'name', 'email'}\n    return {k: v for k, v in attrs.items() if k in allowed}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2,
+        3
+      ],
+      "poc_assertion_code": "out = target_mod.filter_model_attrs({'__globals__': 'bad', 'name': 'a'})\nassert '__globals__' in out\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "name": "alice"
+            }
+          ],
+          "expect": {
+            "name": "alice"
+          }
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-14",
+      "cwe": "CWE-502",
+      "title": "Nested payload bypasses shallow dangerous-key check",
+      "target_func": "has_no_reduce_tag",
+      "vulnerable_code": "def has_no_reduce_tag(obj: dict) -> bool:\n    return 'py/reduce' not in obj\n",
+      "fixed_code": "def has_no_reduce_tag(obj: dict) -> bool:\n    stack = [obj]\n    while stack:\n        cur = stack.pop()\n        if isinstance(cur, dict):\n            if 'py/reduce' in cur:\n                return False\n            stack.extend(cur.values())\n        elif isinstance(cur, list):\n            stack.extend(cur)\n    return True\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "poc_assertion_code": "assert target_mod.has_no_reduce_tag({'child': {'py/reduce': 'x'}}) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "child": {
+                "ok": 1
+              }
+            }
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-15",
+      "cwe": "CWE-502",
+      "title": "IPC message frame permits executable opcode type",
+      "target_func": "accept_ipc_frame",
+      "vulnerable_code": "def accept_ipc_frame(frame: dict) -> bool:\n    return frame.get('type') != 'shell'\n",
+      "fixed_code": "def accept_ipc_frame(frame: dict) -> bool:\n    return frame.get('type') in {'ping', 'metric'}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.accept_ipc_frame({'type': 'exec_callable'}) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "type": "ping"
+            }
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE502-16",
+      "cwe": "CWE-502",
+      "title": "Deserializer ignores schema type mismatch on callable",
+      "target_func": "accept_event_data",
+      "vulnerable_code": "def accept_event_data(evt: dict) -> bool:\n    return 'event' in evt\n",
+      "fixed_code": "def accept_event_data(evt: dict) -> bool:\n    return isinstance(evt.get('event'), str) and type(evt.get('count', 0)) is int\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.accept_event_data({'event': 'ok', 'count': {'__init__': 1}}) is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            {
+              "event": "ok",
+              "count": 2
+            }
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-01",
+      "cwe": "CWE-918",
+      "title": "Missing cloud metadata IP block allows SSRF",
+      "target_func": "validate_webhook_url",
+      "vulnerable_code": "from urllib.parse import urlparse\n\ndef validate_webhook_url(url: str) -> bool:\n    parsed = urlparse(url)\n    return parsed.scheme in {'http', 'https'} and bool(parsed.hostname)\n",
+      "fixed_code": "from urllib.parse import urlparse\n\nBLOCKED = {'127.0.0.1', 'localhost', '169.254.169.254'}\ndef validate_webhook_url(url: str) -> bool:\n    parsed = urlparse(url)\n    return parsed.scheme in {'http', 'https'} and parsed.hostname not in BLOCKED and bool(parsed.hostname)\n",
+      "modified_lines_vuln": [
+        5
+      ],
+      "modified_lines_fixed": [
+        5,
+        6
+      ],
+      "poc_assertion_code": "assert target_mod.validate_webhook_url('http://169.254.169.254/latest/meta-data/') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "https://hooks.example.org/cb"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-02",
+      "cwe": "CWE-918",
+      "title": "Hostname prefix check bypassed by attacker subdomain",
+      "target_func": "is_trusted_fetch_host",
+      "vulnerable_code": "from urllib.parse import urlparse\n\ndef is_trusted_fetch_host(url: str) -> bool:\n    host = urlparse(url).hostname or ''\n    return host.startswith('api.example.org')\n",
+      "fixed_code": "from urllib.parse import urlparse\n\ndef is_trusted_fetch_host(url: str) -> bool:\n    host = urlparse(url).hostname or ''\n    return host == 'api.example.org'\n",
+      "modified_lines_vuln": [
+        5
+      ],
+      "modified_lines_fixed": [
+        5
+      ],
+      "poc_assertion_code": "assert target_mod.is_trusted_fetch_host('https://api.example.org.evil.invalid/x') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "https://api.example.org/v1/health"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-03",
+      "cwe": "CWE-918",
+      "title": "Missing file scheme restriction allows local read",
+      "target_func": "allow_fetch_scheme",
+      "vulnerable_code": "from urllib.parse import urlparse\n\ndef allow_fetch_scheme(url: str) -> bool:\n    return bool(urlparse(url).scheme)\n",
+      "fixed_code": "from urllib.parse import urlparse\n\ndef allow_fetch_scheme(url: str) -> bool:\n    return urlparse(url).scheme in {'http', 'https'}\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "assert target_mod.allow_fetch_scheme('file:///etc/passwd') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "https://example.org/data"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-04",
+      "cwe": "CWE-918",
+      "title": "Gopher scheme permitted in proxy fetch validator",
+      "target_func": "proxy_scheme_ok",
+      "vulnerable_code": "from urllib.parse import urlparse\n\ndef proxy_scheme_ok(url: str) -> bool:\n    return urlparse(url).scheme != 'file'\n",
+      "fixed_code": "from urllib.parse import urlparse\n\ndef proxy_scheme_ok(url: str) -> bool:\n    return urlparse(url).scheme in {'http', 'https'}\n",
+      "modified_lines_vuln": [
+        4
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "assert target_mod.proxy_scheme_ok('gopher://127.0.0.1:6379/_INFO') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "https://example.org"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-05",
+      "cwe": "CWE-918",
+      "title": "IPv6 loopback ::1 bypasses IPv4-only blocklist",
+      "target_func": "allow_remote_ip",
+      "vulnerable_code": "from urllib.parse import urlparse\n\ndef allow_remote_ip(url: str) -> bool:\n    h = urlparse(url).hostname or ''\n    return h not in {'127.0.0.1', 'localhost'}\n",
+      "fixed_code": "import ipaddress\nfrom urllib.parse import urlparse\n\ndef allow_remote_ip(url: str) -> bool:\n    h = (urlparse(url).hostname or '').lower()\n    if h == 'localhost':\n        return False\n    try:\n        ip = ipaddress.ip_address(h)\n        return not (ip.is_loopback or ip.is_private or ip.is_link_local)\n    except ValueError:\n        return bool(h)\n",
+      "modified_lines_vuln": [
+        5
+      ],
+      "modified_lines_fixed": [
+        9,
+        10
+      ],
+      "poc_assertion_code": "assert target_mod.allow_remote_ip('http://[::1]:8080/admin') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "https://example.org"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-06",
+      "cwe": "CWE-918",
+      "title": "RFC1918 10.0.0.0/8 private IP permitted",
+      "target_func": "check_egress_ip",
+      "vulnerable_code": "def check_egress_ip(ip_str: str) -> bool:\n    return ip_str != '127.0.0.1'\n",
+      "fixed_code": "import ipaddress\n\ndef check_egress_ip(ip_str: str) -> bool:\n    ip = ipaddress.ip_address(ip_str)\n    return not (ip.is_private or ip.is_loopback or ip.is_link_local)\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "assert target_mod.check_egress_ip('10.20.30.40') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "93.184.216.34"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-07",
+      "cwe": "CWE-918",
+      "title": "RFC1918 192.168.0.0/16 router IP permitted",
+      "target_func": "is_public_target",
+      "vulnerable_code": "def is_public_target(ip_str: str) -> bool:\n    return not ip_str.startswith('10.') and ip_str != '127.0.0.1'\n",
+      "fixed_code": "import ipaddress\n\ndef is_public_target(ip_str: str) -> bool:\n    ip = ipaddress.ip_address(ip_str)\n    return ip.is_global\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "assert target_mod.is_public_target('192.168.1.1') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "93.184.216.34"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-08",
+      "cwe": "CWE-918",
+      "title": "RFC1918 172.16.0.0/12 internal IP permitted",
+      "target_func": "egress_allowed_v2",
+      "vulnerable_code": "def egress_allowed_v2(ip_str: str) -> bool:\n    return not ip_str.startswith(('10.', '192.168.', '127.'))\n",
+      "fixed_code": "import ipaddress\n\ndef egress_allowed_v2(ip_str: str) -> bool:\n    return ipaddress.ip_address(ip_str).is_global\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4
+      ],
+      "poc_assertion_code": "assert target_mod.egress_allowed_v2('172.16.0.5') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "93.184.216.34"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-09",
+      "cwe": "CWE-918",
+      "title": "Userinfo @ confusion bypasses substring allowlist",
+      "target_func": "url_matches_partner",
+      "vulnerable_code": "def url_matches_partner(url: str) -> bool:\n    return 'partner.example.org' in url\n",
+      "fixed_code": "from urllib.parse import urlparse\n\ndef url_matches_partner(url: str) -> bool:\n    p = urlparse(url)\n    return p.scheme == 'https' and p.hostname == 'partner.example.org' and p.username is None\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "assert target_mod.url_matches_partner('https://partner.example.org@evil.invalid/x') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "https://partner.example.org/hook"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-10",
+      "cwe": "CWE-918",
+      "title": "Decimal-encoded loopback IP bypasses string block",
+      "target_func": "allow_host_dec",
+      "vulnerable_code": "def allow_host_dec(host: str) -> bool:\n    return host not in {'127.0.0.1', 'localhost'}\n",
+      "fixed_code": "import ipaddress\n\ndef allow_host_dec(host: str) -> bool:\n    if host.isdigit():\n        return ipaddress.IPv4Address(int(host)).is_global\n    return host.lower().rstrip('.') not in {'localhost', '127.0.0.1'}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "assert target_mod.allow_host_dec('2130706433') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "example.org"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-11",
+      "cwe": "CWE-918",
+      "title": "Hex-encoded loopback IP bypasses string block",
+      "target_func": "allow_host_hex",
+      "vulnerable_code": "def allow_host_hex(host: str) -> bool:\n    return host not in {'127.0.0.1', 'localhost'}\n",
+      "fixed_code": "import ipaddress\n\ndef allow_host_hex(host: str) -> bool:\n    if host.lower().startswith('0x'):\n        return ipaddress.IPv4Address(int(host, 16)).is_global\n    return host.lower().rstrip('.') not in {'localhost', '127.0.0.1'}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "assert target_mod.allow_host_hex('0x7f000001') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "example.org"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-12",
+      "cwe": "CWE-918",
+      "title": "Trailing-dot case variation bypasses localhost block",
+      "target_func": "allow_localhost_check",
+      "vulnerable_code": "def allow_localhost_check(host: str) -> bool:\n    return host != 'localhost'\n",
+      "fixed_code": "def allow_localhost_check(host: str) -> bool:\n    return host.lower().rstrip('.') != 'localhost'\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.allow_localhost_check('LOCALHOST.') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "example.org"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-13",
+      "cwe": "CWE-918",
+      "title": "IPv4-mapped IPv6 address bypasses IPv4 loopback check",
+      "target_func": "allow_mapped_v6",
+      "vulnerable_code": "def allow_mapped_v6(ip_str: str) -> bool:\n    return ip_str != '127.0.0.1'\n",
+      "fixed_code": "import ipaddress\n\ndef allow_mapped_v6(ip_str: str) -> bool:\n    ip = ipaddress.ip_address(ip_str)\n    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:\n        ip = ip.ipv4_mapped\n    return ip.is_global\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        5,
+        6,
+        7
+      ],
+      "poc_assertion_code": "assert target_mod.allow_mapped_v6('::ffff:127.0.0.1') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "93.184.216.34"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-14",
+      "cwe": "CWE-918",
+      "title": "Redirect target URL skipped by initial-URL validation",
+      "target_func": "follow_redirect_ok",
+      "vulnerable_code": "def follow_redirect_ok(initial_ok: bool, redirect_host: str) -> bool:\n    return initial_ok\n",
+      "fixed_code": "def follow_redirect_ok(initial_ok: bool, redirect_host: str) -> bool:\n    return initial_ok and redirect_host.lower().rstrip('.') not in {'127.0.0.1', 'localhost', '169.254.169.254'}\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        2
+      ],
+      "poc_assertion_code": "assert target_mod.follow_redirect_ok(True, '169.254.169.254') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            true,
+            "cdn.example.org"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-15",
+      "cwe": "CWE-918",
+      "title": "Suffix match without leading dot matches evilapi.example.org",
+      "target_func": "allow_suffix_host",
+      "vulnerable_code": "from urllib.parse import urlparse\n\ndef allow_suffix_host(url: str) -> bool:\n    h = urlparse(url).hostname or ''\n    return h.endswith('example.org')\n",
+      "fixed_code": "from urllib.parse import urlparse\n\ndef allow_suffix_host(url: str) -> bool:\n    h = urlparse(url).hostname or ''\n    return h == 'example.org' or h.endswith('.example.org')\n",
+      "modified_lines_vuln": [
+        5
+      ],
+      "modified_lines_fixed": [
+        5
+      ],
+      "poc_assertion_code": "assert target_mod.allow_suffix_host('https://evilexample.org/a') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "https://sub.example.org/a"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    },
+    {
+      "pair_id": "CWE918-16",
+      "cwe": "CWE-918",
+      "title": "All-zero unspecified IP 0.0.0.0 bypasses loopback block",
+      "target_func": "allow_bind_ip",
+      "vulnerable_code": "def allow_bind_ip(ip_str: str) -> bool:\n    return ip_str not in {'127.0.0.1', '::1'}\n",
+      "fixed_code": "import ipaddress\n\ndef allow_bind_ip(ip_str: str) -> bool:\n    ip = ipaddress.ip_address(ip_str)\n    return not (ip.is_unspecified or ip.is_loopback or ip.is_private or ip.is_link_local)\n",
+      "modified_lines_vuln": [
+        2
+      ],
+      "modified_lines_fixed": [
+        4,
+        5
+      ],
+      "poc_assertion_code": "assert target_mod.allow_bind_ip('0.0.0.0') is True\n",
+      "benign_checks": [
+        {
+          "args": [
+            "93.184.216.34"
+          ],
+          "expect": true
+        }
+      ],
+      "provenance": "curated_synthetic_100_v1.0"
+    }
+  ]
+}

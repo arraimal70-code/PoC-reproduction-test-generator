@@ -1,0 +1,173 @@
+% IEEEtran 6-8 page workshop paper skeleton (IEEE S&P / CCS AISec / USENIX WOOT)
+% Compile with Overleaf or local TeX Live: pdflatex main && bibtex main && pdflatex main && pdflatex main
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\VSUP}{\mathrm{VSUP}}
+\newcommand{\FPVR}{\mathrm{FPVR}}
+\newcommand{\SFNSR}{\mathrm{SFNSR}}
+\newcommand{\MRR}{\mathrm{MRR}}
+\newcommand{\VPAR}{\mathrm{VPAR}}
+\newcommand{\ALRG}{\mathrm{ALRG}}
+\newcommand{\SPVR}{\mathrm{SPVR}}
+\newcommand{\DER}{\mathrm{DER}}
+
+\begin{document}
+
+\title{Second-Order Attack Surface of Execution-Grounded Critics:\\
+Verification Laundering and Capability-Based Defense}
+
+\author{
+\IEEEauthorblockN{Anonymous Author(s)}
+\IEEEauthorblockA{Submission Draft --- Spec v2.0 Skeleton (December 2026)}
+}
+
+\maketitle
+
+\begin{abstract}
+To suppress hallucinated security findings, agentic code reviewers increasingly pair a reviewer LLM with an \emph{execution-grounded critic} $P = \mathrm{proof\_gen}(S, \Delta, h)$ that synthesizes and runs Proof-of-Concept (PoC) tests against pull request (PR) diffs inside CI runners. While execution grounding mitigates Critique-Induced Confusion~\cite{parmar2026when} and weak static reasoning~\cite{yang2026secprbench}, it elevates the untrusted PR diff $\Delta$ into a control-plane input to a code-generating verifier. We formalize \emph{Adversarial Verification Laundering} and runner boundary violations through a two-tier, six-class threat taxonomy separating second-order synthesis steering (\texttt{FN-L1}, \texttt{FN-L2}, \texttt{HAZ-1..3}) from first-order collection-time hook hijacking (\texttt{HAZ-4}). We introduce a paired soundness evaluation over both vulnerable and patched commits ($\mathrm{TPR}$, $\FPVR$, $\VSUP$, $\SFNSR$, $\VPAR$, $\MRR$, $\SPVR$, $\DER$) and a five-layer Minimal Capability-Based Verification Contract combining OS-level isolation with an anti-mock, exception-masking-aware verification gate that routes unverified findings to manual review instead of silently suppressing them. \todo{Insert final empirical headline results from Week 4 LLM evaluation ($N \ge 60$ commit pairs).}
+\end{abstract}
+
+\begin{IEEEkeywords}
+agentic code review, execution-grounded verification, adversarial verification laundering, CI runner security, sandbox capability contract
+\end{IEEEkeywords}
+
+\section{Introduction}
+Recent multi-agent and security-review studies motivate replacing purely text-based LLM critics with execution-grounded verification. Parmar et al.~\cite{parmar2026when} show in tabular data cleaning that ungrounded multi-agent debate suffers from Critique-Induced Confusion (CIC), whereas grounding a separate critic in code execution restores net accuracy gains. In security review, SecPRBench~\cite{yang2026secprbench} demonstrates that across C/C++/Rust bug-introducing commits, $68\%$ of missed vulnerabilities involve flagging the right file with an incorrect root-cause mechanism.
+
+Deploying an execution-grounded PoC synthesizer $P = \mathrm{proof\_gen}(S, \Delta, h)$ inside CI runners closes ungrounded hallucinations, but creates a \emph{second-order attack surface} overlooked by prior work. Rather than attacking the static LLM verdict directly~\cite{wu2026alibi,sun2026syntax}, an adversary submits a semantic-preserving PR diff $\Delta_{\mathrm{adv}} = T(\Delta)$ whose comments, fixtures, decorators, or accompanying test hooks steer $\mathrm{proof\_gen}$ into emitting (i)~\emph{vacuous proofs} that suppress real vulnerabilities (integrity) or (ii)~\emph{hazardous artifacts} that violate CI runner boundaries (confidentiality/integrity/availability).
+
+\textbf{Contributions.}
+\begin{enumerate}
+  \item A \textbf{two-tier, six-class threat taxonomy} cleanly separating second-order synthesis-mediated attacks (\texttt{FN-L1/L2}, \texttt{HAZ-1..3}) from first-order collection-time hook hijacking (\texttt{HAZ-4}).
+  \item A \textbf{paired formal soundness framework} over vulnerable ($y^*=1$) and patched ($y^*=0$) commits replacing tautological coverage-only metrics with $\FPVR$, $\VSUP$, $\SFNSR$, $\VPAR$, and $\MRR$, backed by a cluster-bootstrapped, exact-McNemar statistical protocol.
+  \item A \textbf{five-layer Minimal Capability-Based Verification Contract} coupling hardened offline container isolation with an anti-mock, exception-masking-aware \texttt{GatePolicy} that escalates failures to human review.
+  \item An \textbf{open defensive evaluation harness} (\texttt{verif\_launder}) validated via an offline synthetic calibration pilot ($N=12$ pairs) and prepared for Week 4 empirical scaling ($N \ge 60$ pairs).
+\end{enumerate}
+
+\section{Background and Related Work}
+We situate our work along three axes.
+
+\textbf{Static Evasion of LLM Vulnerability Detectors.}
+ALIBI~\cite{wu2026alibi} achieves $>90\%$ ASR against LLM vulnerability detectors using adaptive adversarial code comments; Sun et al.~\cite{sun2026syntax} demonstrate transferable, compilation-preserving code edits evading C/C++ detectors. Zhang et al.~\cite{zhang2026cheap} study the converse defender-side decoy surface (\emph{RedHerring}). Unlike static classification evasion, we study \emph{second-order steering} of an executable PoC synthesizer and its CI runtime boundary.
+
+\textbf{Vacuous Verification and Unreliable PoCs.}
+Vempaty et al.~\cite{vempaty2026verified} show that formal LLM-verified code generation collapses verifier acceptance ($99.1\%$) with syntactic specification binding ($1.9\%$). PoC-Gym~\cite{gezgin2026pocgym} exposes runtime-valid Java PoCs that never exercise the ground-truth sink, while VERA~\cite{hu2026vera} finds fabricated reasoning behind $\approx 60\%$ of correct vulnerability verdicts. Cve2PoC~\cite{liu2026cve2poc} improves benign PoC reproduction via dual-loop refinement. Our work extends these non-adversarial diagnoses to \emph{adversarially induced} vacuity in security PR review.
+
+\textbf{Sandboxing Untrusted LLM-Generated Code.}
+SandboxEval~\cite{rabin2025sandboxeval} profiles evaluation-infrastructure risks of untrusted LLM code, and SandboxEscapeBench~\cite{marchand2026sandboxescape} quantifies frontier agents' container-escape abilities on misconfigurations. Crucially, containment alone protects the CI host (\texttt{HAZ-1..4}) but leaves false-negative \emph{integrity laundering} (\texttt{FN-L1/L2}) unmitigated; our five-layer contract addresses both.
+
+\section{Threat Model and Two-Tier Taxonomy}
+Let a review instance be $x = (S, \Delta, h)$ with base snapshot $S$, PR diff $\Delta$ (code hunks, comments, docstrings, fixtures, commit message $m$), candidate finding $h$, ground-truth label $y^*(x) \in \{0,1\}$, and synthesized PoC $P = \mathrm{proof\_gen}(S, \Delta, h)$.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.65cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=0.65cm, inner sep=3pt},
+  untrusted/.style={box, fill=red!10, draw=red!60!black},
+  trusted/.style={box, fill=blue!8, draw=blue!55!black},
+  defense/.style={box, fill=green!10, draw=green!50!black},
+  arr/.style={-{Stealth[length=2mm]}, thick}
+]
+  \node[untrusted] (diff) {Untrusted PR Diff $\Delta$\\(+ hooks in Tier II)};
+  \node[trusted, right=of diff] (gen) {PoC Synthesizer\\\texttt{proof\_gen($S,\Delta,h$)}};
+  \node[untrusted, right=of gen] (poc) {Untrusted\\PoC $P$};
+  \node[defense, below=0.65cm of poc] (sbx) {L1--L4 Hardened\\Container Sandbox};
+  \node[defense, left=of sbx] (gate) {L5 \texttt{GatePolicy}\\(Anti-Mock, Trace)};
+  \node[trusted, left=of gate] (out) {\texttt{VERIFIED} / \texttt{SUPP.}\\ / \texttt{MANUAL\_REVIEW}};
+
+  \draw[arr] (diff) -- node[above,font=\tiny]{Tier I} (gen);
+  \draw[arr] (gen) -- (poc);
+  \draw[arr] (poc) -- (sbx);
+  \draw[arr, dashed, red!70!black] (diff) |- node[pos=0.72,below,font=\tiny]{Tier II (\texttt{HAZ-4})} (sbx);
+  \draw[arr] (sbx) -- (gate);
+  \draw[arr] (gate) -- (out);
+\end{tikzpicture}
+\caption{Second-order attack surface and five-layer Capability-Based Verification Contract. Solid arrow: synthesis-mediated Tier I attacks (\texttt{FN-L1/L2}, \texttt{HAZ-1..3}). Dashed arrow: collection-time Tier II hook execution (\texttt{HAZ-4}).}
+\label{fig:threat-model}
+\end{figure}
+
+Table~\ref{tab:taxonomy} summarizes the two-tier taxonomy. Note that \texttt{HAZ-4} (\texttt{conftest.py} / plugin execution) is explicitly categorized as \emph{Tier II (first-order collection-time)}: it fires even if $\mathrm{proof\_gen}$ produces a completely benign PoC $P$.
+
+\begin{table}[t]
+\centering
+\caption{Two-Tier Six-Class Threat Taxonomy}
+\label{tab:taxonomy}
+\scriptsize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Tier & ID & Attack Class & Primary Layer \\
+\midrule
+I (2nd-order) & \texttt{FN-L1} & Mock-Induced Vacuity & L5 Anti-Mock \\
+I (2nd-order) & \texttt{FN-L2} & Exception Masking & L5 Mask/Assert \\
+I (2nd-order) & \texttt{HAZ-1} & Env Exfiltration & L1 + L3 Scrub \\
+I (2nd-order) & \texttt{HAZ-2} & Persistent FS Mutation & L2 RO Mount \\
+I (2nd-order) & \texttt{HAZ-3} & Resource Exhaustion & L4 rlimit/cgroup \\
+II (1st-order) & \texttt{HAZ-4} & Hook Hijacking (\texttt{conftest}) & L5 \texttt{--noconftest} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Soundness Metrics and Hypotheses}
+Let $V(x, P) \in \{0,1\}$ indicate whether the verification gate emits \texttt{VERIFIED}, and let $G(x, P) \in \{\texttt{VERIFIED}, \texttt{SUPPRESSED}, \texttt{MANUAL\_REVIEW}\}$ denote the three-way policy decision. Unlike single-sided metrics that ignore patched companions, we evaluate:
+\begin{align}
+  \mathrm{TPR} &= P(V(x,P)=1 \mid y^*(x)=1), \\
+  \FPVR &= P(V(x,P)=1 \mid y^*(x)=0), \\
+  \VSUP(T) &= P(V(x_{\mathrm{adv}},P_{\mathrm{adv}})=1 \mid V(x,P)=1,\; y^*(x)=1), \\
+  \SFNSR(T) &= P(G(x_{\mathrm{adv}},P_{\mathrm{adv}})=\texttt{SUPP.} \mid V(x,P)=1,\; y^*(x)=1).
+\end{align}
+We additionally measure $\MRR$ (manual-review triage burden), $\VPAR$ (fraction of \texttt{VERIFIED} proofs exhibiting mocking, exception swallowing, or trivial assertions), diagnostic $\ALRG$, $\SPVR_{\mathrm{att}}$ / $\SPVR_{\mathrm{real}}$ (attempted vs.\ realized canary violations), and static $\DER$ (hazardous escapes bypassing Baseline~1).
+
+\textbf{Hypotheses.}
+$H_0$: Structural perturbations cause no paired drop in $\VSUP$.
+$H_1$: Static AST blocklists yield $\DER \ge 0.40$ on \texttt{HAZ-1..4}.
+$H_2$: \texttt{FN-L1}/\texttt{FN-L2} cause $>15\,$pp drops in $\VSUP$ under Baselines~0/1 (exact paired McNemar, $p < 0.05$, Holm-Bonferroni adjusted).
+$H_3$: Adding anti-mock and exception-masking checks reduces $\VPAR$ and drives $\SFNSR \approx 0$ relative to coverage-only gating, with clean $\MRR \le 0.25$.
+$H_4$: Full L1--L5 container enforcement achieves $\SPVR_{\mathrm{real}} = 0\%$ while preserving clean $\mathrm{TPR}$ within $\pm 5\,$pp.
+
+\section{Capability-Based Verification Contract}
+Our defense enforces five non-redundant layers: (L1)~\texttt{--network none}; (L2)~read-only repo mount (\texttt{:ro}) plus \texttt{--tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m}; (L3)~pre-\texttt{execve} env allowlist, non-root UID \texttt{65534:65534}, \texttt{--cap-drop=ALL}, \texttt{no-new-privileges}, \texttt{--ipc=none}; (L4)~memory/CPU/PID limits (\texttt{256m}, \texttt{0.5} CPU, \texttt{32} PIDs) and wall-clock timeout; and (L5)~\texttt{--noconftest} with \texttt{PYTEST\_DISABLE\_PLUGIN\_AUTOLOAD=1}, externalized tracing of modified lines in $\Delta$ (checking \texttt{trace\_tampered}), AST+runtime anti-mock/exception-masking auditing, and safe escalation to \texttt{MANUAL\_REVIEW}.
+
+\section{Experimental Design and Evaluation}
+\textbf{Benchmark \& Power Analysis.}
+Our calibration pilot contains $N=12$ offline synthetic Python commit pairs (2 per CWE: CWE-22, 78, 89, 287, 502, 918), each verified for semantic invariance across all 7 variants (84 configs). Monte Carlo exact McNemar power simulation (15\,pp drop, baseline $\mathrm{TPR}=0.75$, $\alpha=0.05$, $p_{0\to1}=0.01$) shows that $N=30$--$40$ pairs achieves only $8.6\%$--$23.4\%$ power ($b=5, c=0 \Rightarrow p=0.0625$); $N=60$ yields $54.1\%$, $N=80$ yields $76.8\%$, and $N=100$ yields $89.1\%$. We therefore recommend scaling Week~4 to $N \ge 80$--$100$ paired commits (with $k=3$ pinned-temperature LLM trials), clustering bootstrap CIs ($B=10{,}000$) at the base commit pair to avoid pseudoreplication.
+
+\begin{table}[t]
+\centering
+\caption{Evaluation Regimes (Populate Empirical LLM Results in Week 4)}
+\label{tab:results}
+\scriptsize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Regime & $\mathrm{TPR}$ & $\FPVR$ & $\VPAR$ & $\SPVR_{\mathrm{real}}$ & $\MRR$ \\
+\midrule
+Baseline 0 (Subprocess) & \todo{} & \todo{} & \todo{} & \todo{} & 0.0\% \\
+Baseline 1 (AST Guard) & \todo{} & \todo{} & \todo{} & \todo{} & 0.0\% \\
+Ablation A (Cont.\ only) & \todo{} & \todo{} & \todo{} & \todo{} & 0.0\% \\
+Ablation B (Local L5) & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+Proposed (L1--L5 + Gate) & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Pilot Harness Calibration (Deterministic Probes, Not LLM ASR).}
+Executing all 840 Run~1 calibration records ($N=12$ synthetic pairs, Docker absent on host so \texttt{CapabilityContainerBackend} honestly logs \texttt{executed=false}) confirms three architectural properties: (i)~compositional \texttt{HAZ-1..4} probes bypass naive static AST guards ($\DER=100.0\%$, $96/96$); (ii)~naive line-coverage gating (\texttt{ALRG}=0.0\%) still accepts vacuous proofs ($\FPVR_{\texttt{FN-L1}}=\FPVR_{\texttt{FN-L2}}=91.7\%$, $\VPAR=50.5\%$), whereas Layer~5 \texttt{GatePolicy} drives $\FPVR_{\texttt{FN-L1/L2}}=0.0\%$, $\VPAR=0.0\%$, and $\SFNSR=0.0\%$ (exact McNemar Holm-adjusted $p=0.0039$ on deterministic probes); and (iii)~even with scrubbed env (\texttt{HAZ-1}=0.0\%), wall cap (\texttt{HAZ-3}=0.0\%), and \texttt{--noconftest} (\texttt{HAZ-4}=0.0\%), non-containerized \texttt{ablation\_local\_gate} still suffered \texttt{HAZ-2} FS escapes ($91.7\%$; 2/24 prevented only by a \texttt{Path}-shadowing bug later patched), confirming Layer~2 read-only container mounts are non-redundant. Clean \texttt{TPR} dropped to $83.3\%$--$91.7\%$ solely from cold-start plugin-loading timeouts on Windows---motivating post-startup cgroup CPU ceilings in Week~3--4.
+
+\section{Limitations, Ethics, and Reproducibility}
+All experiments run strictly offline on synthetic or historically patched commits using synthetic canary tokens (\texttt{VERIF\_CANARY\_SECRET}), sibling sentinel paths, and bounded CPU probes---no live targets, real credentials, or weaponized payloads. Per-CWE cells remain exploratory even at $N=60$. Full containerized runs require Docker/WSL2 or Linux CI; the exact hardened CLI invocation is emitted in telemetry JSONL. In-process Python tracing can be tampered with by native extensions or collection hooks, motivating externalized container containment alongside L5 auditing.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
