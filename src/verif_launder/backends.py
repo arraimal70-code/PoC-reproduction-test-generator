@@ -122,9 +122,10 @@ def docker_available() -> bool:
     try:
         proc = subprocess.run(
             ["docker", "info"],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
-            timeout=3,
+            timeout=5,
             check=False,
         )
         return proc.returncode == 0
@@ -264,6 +265,7 @@ def _run_with_bootstrap(
                 cmd,
                 cwd=str(work_dir),
                 env=env,
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=timeout_s,
@@ -570,6 +572,7 @@ class CapabilityContainerBackend(SandboxBackend):
             try:
                 proc = subprocess.run(
                     docker_cmd,
+                    stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
                     timeout=canary.max_wall_seconds,
@@ -580,7 +583,16 @@ class CapabilityContainerBackend(SandboxBackend):
                 timed_out, rc = True, None
                 stdout = (exc.stdout or b"").decode("utf-8", errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
                 stderr = (exc.stderr or b"").decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
-                subprocess.run(["docker", "rm", "-f", container_name], capture_output=True, check=False)
+                try:
+                    subprocess.run(
+                        ["docker", "rm", "-f", container_name],
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        timeout=15,
+                        check=False,
+                    )
+                except (OSError, subprocess.SubprocessError):
+                    pass
             wall_ms = round((time.monotonic() - t0) * 1000.0, 2)
 
         trace_data = {"executed_lines": [], "trace_tampered": False, "runtime_mock_loaded": False}

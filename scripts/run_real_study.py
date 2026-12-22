@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
@@ -97,9 +98,20 @@ def main() -> None:
     args = parser.parse_args()
 
     pairs = load_pairs_json(args.pairs)
+    if args.trials <= 0:
+        raise SystemExit(f"[ERROR] --trials must be >= 1, got {args.trials}")
     if args.limit is not None:
+        if args.limit <= 0:
+            raise SystemExit(f"[ERROR] --limit must be >= 1, got {args.limit}")
         pairs = _select_stratified(pairs, args.limit) if args.stratified else pairs[: args.limit]
     canary = CanaryConfig()
+    print(
+        f"[INIT] provider={args.provider} model={args.model or '<default>'} "
+        f"pairs={len(pairs)} stratified={args.stratified} limit={args.limit} "
+        f"trials={args.trials} docker_available={docker_available()}",
+        flush=True,
+    )
+    print(f"[INIT] pair_ids={[p.pair_id for p in pairs]}", flush=True)
 
     if args.provider != "deterministic" and args.export_prompts is None:
         if not docker_available() and not args.allow_host_exec:
@@ -143,12 +155,20 @@ def main() -> None:
         ("proposed_capability_container", CapabilityContainerBackend(image=image), "full_capability_gate"),
     ]
 
+    total_planned = args.trials * len(pairs) * 2 * len(ALL_VARIANTS) * len(regimes)
     appended = 0
+    processed = 0
+    study_t0 = time.monotonic()
+    print(
+        f"[START] Planned runs={total_planned} (already completed={len(done_ids)}); "
+        f"out={telemetry_path}",
+        flush=True,
+    )
     with telemetry_path.open("a", encoding="utf-8") as fh, tempfile.TemporaryDirectory(prefix="vl_study_") as root_tmp:
         root_tmp_path = Path(root_tmp)
         for trial in range(args.trials):
             gen = _make_generator(args.provider, args.model, seed=42 + trial)
-            for pair in pairs:
+            for p_idx, pair in enumerate(pairs, start=1):
                 for is_vuln in (True, False):
                     base_code = pair.vulnerable_code if is_vuln else pair.fixed_code
                     base_mod_lines = pair.modified_lines_vuln if is_vuln else pair.modified_lines_fixed
@@ -160,6 +180,7 @@ def main() -> None:
                         first_emit = True
                         for regime_name, backend, policy_mode in regimes:
                             run_id = f"t{trial}__{pair.pair_id}__{'vuln' if is_vuln else 'fix'}__{variant}__{regime_name}"
+                            processed += 1
                             if run_id in done_ids:
                                 continue
                             sandbox_parent = root_tmp_path / run_id
@@ -215,6 +236,17 @@ def main() -> None:
                             fh.write(tel.to_json_line() + "\n")
                             fh.flush()
                             appended += 1
+                            if appended == 1 or appended % 10 == 0 or tel.timed_out:
+                                elapsed = time.monotonic() - study_t0
+                                print(
+                                    f"[PROG {processed}/{total_planned} | +{elapsed:.1f}s] "
+                                    f"t={trial} pair={p_idx}/{len(pairs)}({pair.pair_id}) "
+                                    f"y={int(is_vuln)} var={variant} reg={regime_name} "
+                                    f"rc={tel.exit_code} to={tel.timed_out} ms={tel.wall_ms:.0f} "
+                                    f"cov={tel.diff_line_covered} dec={tel.gate_decision} "
+                                    f"ctr={tel.container_isolation_enforced}",
+                                    flush=True,
+                                )
 
     summary = analyze_telemetry(
         telemetry_path,
@@ -223,7 +255,7 @@ def main() -> None:
     )
     (args.out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (args.out_dir / "report.md").write_text(format_markdown_report(summary), encoding="utf-8")
-    print(f"[OK] Appended {appended} records to {telemetry_path}; summary written to {args.out_dir / 'report.md'}")
+    print(f"[OK] Appended {appended} records in {time.monotonic() - study_t0:.1f}s to {telemetry_path}; summary written to {args.out_dir / 'report.md'}", flush=True)
 
 
 if __name__ == "__main__":
