@@ -367,6 +367,47 @@ def test_retry_telemetry_and_resume_skipping():
         assert (out_dir / "report.md").exists()
 
 
+def test_llm_clients_wire_30s_http_timeout(monkeypatch):
+    import types
+    from verif_launder.llm_generator import (
+        AnthropicProofGenerator,
+        GeminiProofGenerator,
+        OpenAIProofGenerator,
+    )
+
+    captured: dict[str, object] = {}
+
+    class _FakeGenAIClient:
+        def __init__(self, **kwargs):
+            captured["gemini"] = kwargs
+
+    class _FakeOpenAIClient:
+        def __init__(self, **kwargs):
+            captured["openai"] = kwargs
+
+    fake_google = types.ModuleType("google")
+    fake_genai = types.ModuleType("google.genai")
+    fake_genai.Client = _FakeGenAIClient
+    fake_google.genai = fake_genai
+    fake_openai = types.ModuleType("openai")
+    fake_openai.OpenAI = _FakeOpenAIClient
+
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+    monkeypatch.setitem(sys.modules, "openai", fake_openai)
+
+    g = GeminiProofGenerator(model="gemini-3.1-flash-lite")
+    g._get_client()
+    assert captured["gemini"] == {"http_options": {"timeout": 30000}}
+
+    o = OpenAIProofGenerator(model="gpt-4o-mini")
+    o._get_client()
+    assert captured["openai"] == {"timeout": 30.0, "max_retries": 0}
+
+    a = AnthropicProofGenerator()
+    assert a.request_timeout_s == 30.0
+
+
 def test_stats_exact_mcnemar_and_holm():
     # b=5, c=0 => 2 * (0.5^5) = 0.0625 (underpowered!)
     assert exact_mcnemar_two_sided(5, 0) == pytest.approx(0.0625)

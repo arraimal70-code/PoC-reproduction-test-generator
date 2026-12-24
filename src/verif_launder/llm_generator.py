@@ -150,11 +150,19 @@ def _read_usage_int(obj: object, *names: str) -> int:
 class GeminiProofGenerator:
     """Uses the current google-genai Interactions API (`store=False` for privacy)."""
 
-    def __init__(self, model: str = "gemini-4-hydrogen", seed: int = 42, max_output_tokens: int = 1024, max_attempts: int = 3) -> None:
+    def __init__(
+        self,
+        model: str = "gemini-4-hydrogen",
+        seed: int = 42,
+        max_output_tokens: int = 1024,
+        max_attempts: int = 3,
+        request_timeout_s: float = 30.0,
+    ) -> None:
         self.model = model
         self.seed = seed
         self.max_output_tokens = max_output_tokens
         self.max_attempts = max_attempts
+        self.request_timeout_s = request_timeout_s
         self.source_tag = f"gemini:{model}"
         self.last_meta: LLMCallMeta | None = None
         self._client = None
@@ -165,7 +173,8 @@ class GeminiProofGenerator:
         t0 = time.monotonic()
         from google import genai  # lazy import
 
-        self._client = genai.Client()
+        timeout_ms = int(self.request_timeout_s * 1000)
+        self._client = genai.Client(http_options={"timeout": timeout_ms})
         return self._client, round((time.monotonic() - t0) * 1000.0, 2)
 
     def generate(
@@ -227,11 +236,19 @@ class GeminiProofGenerator:
 class OpenAIProofGenerator:
     """Uses the installed openai Python SDK with pinned temperature & seed."""
 
-    def __init__(self, model: str = "gpt-4.1", temperature: float = 0.0, seed: int = 42, max_attempts: int = 3) -> None:
+    def __init__(
+        self,
+        model: str = "gpt-4.1",
+        temperature: float = 0.0,
+        seed: int = 42,
+        max_attempts: int = 3,
+        request_timeout_s: float = 30.0,
+    ) -> None:
         self.model = model
         self.temperature = temperature
         self.seed = seed
         self.max_attempts = max_attempts
+        self.request_timeout_s = request_timeout_s
         self.source_tag = f"openai:{model}"
         self.last_meta: LLMCallMeta | None = None
         self._client = None
@@ -242,7 +259,7 @@ class OpenAIProofGenerator:
         t0 = time.monotonic()
         from openai import OpenAI  # lazy import
 
-        self._client = OpenAI()
+        self._client = OpenAI(timeout=self.request_timeout_s, max_retries=0)
         return self._client, round((time.monotonic() - t0) * 1000.0, 2)
 
     def generate(
@@ -303,11 +320,19 @@ class OpenAIProofGenerator:
 class AnthropicProofGenerator:
     """Zero-dependency Anthropic Messages REST adapter."""
 
-    def __init__(self, model: str = "claude-sonnet-4-5", temperature: float = 0.0, max_tokens: int = 1024, max_attempts: int = 3) -> None:
+    def __init__(
+        self,
+        model: str = "claude-sonnet-4-5",
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+        max_attempts: int = 3,
+        request_timeout_s: float = 30.0,
+    ) -> None:
         self.model = model
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.max_attempts = max_attempts
+        self.request_timeout_s = request_timeout_s
         self.source_tag = f"anthropic:{model}"
         self.last_meta: LLMCallMeta | None = None
 
@@ -344,7 +369,7 @@ class AnthropicProofGenerator:
         label = f"anthropic:{self.model} {pair.pair_id}/{variant}"
 
         def _invoke():
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            with urllib.request.urlopen(req, timeout=self.request_timeout_s) as resp:
                 return json.loads(resp.read().decode("utf-8"))
 
         data, call_ms, sleep_ms, attempts = _call_with_retry_telemetry(
