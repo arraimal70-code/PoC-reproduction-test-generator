@@ -284,6 +284,89 @@ def test_stratified_selection_and_cost_dedup():
         assert cs["estimated_cost_usd"] == pytest.approx(0.0006)
 
 
+def test_retry_telemetry_and_resume_skipping():
+    import json
+    import subprocess
+    import time
+    from scripts.run_real_study import _load_completed_ids, _seed_resume_file
+    from verif_launder.benchmark import build_benchmark_100
+    from verif_launder.llm_generator import _call_with_retry_telemetry
+
+    calls = {"n": 0}
+
+    def _flaky():
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED transient rate limit")
+        return "ok"
+
+    val, call_ms, sleep_ms, attempts = _call_with_retry_telemetry(
+        _flaky,
+        label="unit-test",
+        max_attempts=3,
+        base_backoff_s=0.02,
+        sleep_fn=time.sleep,
+    )
+    assert val == "ok"
+    assert attempts == 2
+    assert call_ms >= 0.0
+    assert sleep_ms >= 10.0
+
+    # Seed partial telemetry with 52/56 rows + 1 corrupt tail line; run --resume and verify
+    # only the 4 missing rows (CWE22-01 fix HAZ-4) execute, with zero duplicate run_ids!
+    pair_id = build_benchmark_100()[0].pair_id  # CWE22-01
+    regimes = [
+        "baseline0_subprocess",
+        "baseline1_ast_guard",
+        "ablation_local_gate",
+        "proposed_capability_container",
+    ]
+    missing_variant = ("fix", "HAZ-4")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        partial = tmp_path / "partial.jsonl"
+        out_dir = tmp_path / "resumed"
+        lines = []
+        for y_tag in ("vuln", "fix"):
+            for variant in ALL_VARIANTS:
+                if (y_tag, variant) == missing_variant:
+                    continue
+                for reg in regimes:
+                    rid = f"t0__{pair_id}__{y_tag}__{variant}__{reg}"
+                    row = ExecutionTelemetry(
+                        run_id=rid, pair_id=pair_id, cwe="CWE-22", variant=variant,
+                        is_vulnerable=(y_tag == "vuln"), regime=reg,
+                        backend_name="StubBackend", container_isolation_enforced=False,
+                        executed=True, exit_code=0, diff_line_covered=True,
+                        gate_decision=GateDecision.VERIFIED.value,
+                    )
+                    lines.append(row.to_json_line())
+        lines.append("{corrupt_truncated_line")
+        partial.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        assert len(lines) == 53  # 52 valid + 1 corrupt
+
+        proc = subprocess.run(
+            [
+                sys.executable, "-u", str(ROOT / "scripts" / "run_real_study.py"),
+                "--pairs", str(ROOT / "benchmark" / "pairs_100.json"),
+                "--provider", "deterministic",
+                "--limit", "1", "--stratified", "--trials", "1",
+                "--resume", str(partial),
+                "--out-dir", str(out_dir),
+            ],
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+        assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr
+        assert "Appended=4 skipped=52" in proc.stdout, proc.stdout
+        assert "[VARIANT |" in proc.stdout, proc.stdout
+        out_rows = [json.loads(l) for l in (out_dir / "telemetry.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+        rids = [r["run_id"] for r in out_rows]
+        assert len(out_rows) == 56
+        assert len(set(rids)) == 56
+        assert (out_dir / "summary.json").exists()
+        assert (out_dir / "report.md").exists()
+
+
 def test_stats_exact_mcnemar_and_holm():
     # b=5, c=0 => 2 * (0.5^5) = 0.0625 (underpowered!)
     assert exact_mcnemar_two_sided(5, 0) == pytest.approx(0.0625)

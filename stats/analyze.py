@@ -133,6 +133,11 @@ def analyze_telemetry(
     total_pt = sum(int(r.get("prompt_tokens", 0)) for r in unique_calls)
     total_ct = sum(int(r.get("completion_tokens", 0)) for r in unique_calls)
     total_tt = sum(int(r.get("total_tokens", 0)) for r in unique_calls)
+    total_llm_ms = round(sum(float(r.get("llm_latency_ms", 0.0)) for r in rows if not r.get("api_call_cached", False)), 2)
+    total_init_ms = round(sum(float(r.get("llm_init_ms", 0.0)) for r in rows if not r.get("api_call_cached", False)), 2)
+    total_sleep_ms = round(sum(float(r.get("llm_retry_sleep_ms", 0.0)) for r in rows if not r.get("api_call_cached", False)), 2)
+    total_wall_ms = round(sum(float(r.get("wall_ms", 0.0)) for r in rows), 2)
+    total_ovh_ms = round(sum(float(r.get("variant_overhead_ms", 0.0)) for r in rows), 2)
     est_usd = (
         (total_pt / 1_000_000.0) * input_price_per_1m
         + (total_ct / 1_000_000.0) * output_price_per_1m
@@ -141,6 +146,13 @@ def analyze_telemetry(
     summary: dict[str, Any] = {
         "input_file": str(jsonl_path),
         "total_records": len(rows),
+        "timing_summary": {
+            "total_backend_wall_ms": total_wall_ms,
+            "total_backend_overhead_ms": total_ovh_ms,
+            "total_llm_latency_ms": total_llm_ms,
+            "total_llm_init_ms": total_init_ms,
+            "total_llm_retry_sleep_ms": total_sleep_ms,
+        },
         "cost_summary": {
             "unique_api_calls_with_usage": len(unique_calls),
             "prompt_tokens": total_pt,
@@ -280,12 +292,14 @@ def format_markdown_report(summary: dict[str, Any]) -> str:
         if cs.get("estimated_cost_usd") is not None
         else "n/a (supply --input-price-per-1m / --output-price-per-1m)"
     )
+    ts = summary.get("timing_summary", {})
     lines = [
         "# Evaluation Summary Report",
         "",
         f"- **Telemetry file:** `{summary['input_file']}`",
         f"- **Total records:** `{summary['total_records']}`",
         f"- **LLM Cost Telemetry (deduplicated across regimes):** `{cs.get('unique_api_calls_with_usage', 0)}` calls | `{cs.get('prompt_tokens', 0)}` in + `{cs.get('completion_tokens', 0)}` out = `{cs.get('total_tokens', 0)}` total tokens | est. `{cost_str}`",
+        f"- **Timing Breakdown:** backend `wall={ts.get('total_backend_wall_ms', 0):.0f} ms` | backend `overhead={ts.get('total_backend_overhead_ms', 0):.0f} ms` | LLM `init={ts.get('total_llm_init_ms', 0):.0f} ms` | `call={ts.get('total_llm_latency_ms', 0):.0f} ms` | `retry_sleep={ts.get('total_llm_retry_sleep_ms', 0):.0f} ms`",
         "",
         "## Regime Comparison",
         "",

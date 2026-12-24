@@ -87,6 +87,10 @@ class ExecutionTelemetry:
     completion_tokens: int = 0
     total_tokens: int = 0
     llm_latency_ms: float = 0.0
+    llm_init_ms: float = 0.0
+    llm_retry_sleep_ms: float = 0.0
+    llm_attempts: int = 0
+    variant_overhead_ms: float = 0.0
     api_call_cached: bool = False
     docker_command: list[str] | None = None
     notes: str = ""

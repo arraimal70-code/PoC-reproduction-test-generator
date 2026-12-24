@@ -27,7 +27,7 @@ on:
 jobs:
   sandbox-eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       PYTHONUNBUFFERED: "1"
     steps:
@@ -39,7 +39,7 @@ jobs:
         timeout-minutes: 5
         run: python -m pip install --upgrade pip pytest numpy scipy pandas openai google-genai
       - name: Run hardened Docker CI pipeline
-        timeout-minutes: 13
+        timeout-minutes: 17
         env:
           PROVIDER: ${{ inputs.provider }}
           MODEL: ${{ inputs.model }}
@@ -53,10 +53,16 @@ jobs:
         run: |
           chmod +x scripts/run_docker_ci.sh
           ./scripts/run_docker_ci.sh
-      - name: Generate SVG figures
-        if: ${{ !cancelled() }}
+      - name: Ensure summary and SVG figures exist from partial or full telemetry
+        if: always()
         run: |
-          if [ -f results_ci/summary.json ]; then
+          if [ -s results_ci/telemetry.jsonl ] && [ ! -s results_ci/summary.json ]; then
+            python3 -u stats/analyze.py \
+              --input results_ci/telemetry.jsonl \
+              --json-out results_ci/summary.json \
+              --md-out results_ci/report.md
+          fi
+          if [ -s results_ci/summary.json ]; then
             python3 -u scripts/generate_figures.py --summary results_ci/summary.json --out-dir results_ci/figures
           else
             echo "[SKIP] results_ci/summary.json not found"

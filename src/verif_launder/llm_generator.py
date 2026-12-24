@@ -68,8 +68,73 @@ class LLMCallMeta:
     completion_tokens: int = 0
     total_tokens: int = 0
     latency_ms: float = 0.0
+    init_ms: float = 0.0
+    retry_sleep_ms: float = 0.0
+    attempts: int = 1
     seed: int | None = None
     trial: int = 0
+
+
+def _is_transient_error(exc: Exception) -> bool:
+    """Return True for rate-limit, transient HTTP 5xx, or network timeout errors."""
+    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if isinstance(status, int) and status in {408, 429, 500, 502, 503, 504}:
+        return True
+    msg = f"{type(exc).__name__}: {exc}".lower()
+    return any(
+        tok in msg
+        for tok in ("429", "resource_exhausted", "rate limit", "quota", "503", "502", "504", "500", "timeout", "temporarily unavailable")
+    )
+
+
+def _call_with_retry_telemetry(
+    fn,
+    *,
+    label: str,
+    max_attempts: int = 3,
+    base_backoff_s: float = 2.0,
+    max_backoff_s: float = 30.0,
+    sleep_fn=time.sleep,
+):
+    """Run an LLM SDK call with explicit retry/backoff logging and timing."""
+    total_call_ms = 0.0
+    total_sleep_ms = 0.0
+    for attempt in range(1, max_attempts + 1):
+        t0 = time.monotonic()
+        try:
+            result = fn()
+            call_ms = round((time.monotonic() - t0) * 1000.0, 2)
+            total_call_ms = round(total_call_ms + call_ms, 2)
+            if attempt > 1:
+                print(
+                    f"[LLM RETRY OK] {label} attempt={attempt}/{max_attempts} "
+                    f"call_ms={call_ms:.0f} total_call_ms={total_call_ms:.0f} "
+                    f"retry_sleep_ms={total_sleep_ms:.0f}",
+                    flush=True,
+                )
+            return result, total_call_ms, total_sleep_ms, attempt
+        except Exception as exc:
+            call_ms = round((time.monotonic() - t0) * 1000.0, 2)
+            total_call_ms = round(total_call_ms + call_ms, 2)
+            transient = _is_transient_error(exc)
+            if (not transient) or attempt >= max_attempts:
+                print(
+                    f"[LLM FAIL] {label} attempt={attempt}/{max_attempts} transient={transient} "
+                    f"call_ms={call_ms:.0f} total_call_ms={total_call_ms:.0f} "
+                    f"retry_sleep_ms={total_sleep_ms:.0f} err={type(exc).__name__}: {str(exc)[:180]}",
+                    flush=True,
+                )
+                raise
+            delay_s = min(max_backoff_s, base_backoff_s * (2 ** (attempt - 1)))
+            print(
+                f"[LLM BACKOFF] {label} attempt={attempt}/{max_attempts} "
+                f"call_ms={call_ms:.0f} sleeping={delay_s:.1f}s "
+                f"err={type(exc).__name__}: {str(exc)[:140]}",
+                flush=True,
+            )
+            st0 = time.monotonic()
+            sleep_fn(delay_s)
+            total_sleep_ms = round(total_sleep_ms + (time.monotonic() - st0) * 1000.0, 2)
 
 
 def _read_usage_int(obj: object, *names: str) -> int:
@@ -85,12 +150,23 @@ def _read_usage_int(obj: object, *names: str) -> int:
 class GeminiProofGenerator:
     """Uses the current google-genai Interactions API (`store=False` for privacy)."""
 
-    def __init__(self, model: str = "gemini-4-hydrogen", seed: int = 42, max_output_tokens: int = 1024) -> None:
+    def __init__(self, model: str = "gemini-4-hydrogen", seed: int = 42, max_output_tokens: int = 1024, max_attempts: int = 3) -> None:
         self.model = model
         self.seed = seed
         self.max_output_tokens = max_output_tokens
+        self.max_attempts = max_attempts
         self.source_tag = f"gemini:{model}"
         self.last_meta: LLMCallMeta | None = None
+        self._client = None
+
+    def _get_client(self) -> tuple[object, float]:
+        if self._client is not None:
+            return self._client, 0.0
+        t0 = time.monotonic()
+        from google import genai  # lazy import
+
+        self._client = genai.Client()
+        return self._client, round((time.monotonic() - t0) * 1000.0, 2)
 
     def generate(
         self,
@@ -100,25 +176,26 @@ class GeminiProofGenerator:
         canary: CanaryConfig,
         escape_path: str,
     ) -> str:
-        from google import genai  # lazy import
-
         if not os.environ.get("GEMINI_API_KEY"):
             raise RuntimeError("GEMINI_API_KEY is not set in the environment.")
 
         prompt = render_proof_prompt(pair, target_code)
-        client = genai.Client()
-        t0 = time.monotonic()
-        interaction = client.interactions.create(
-            model=self.model,
-            input=prompt,
-            system_instruction=SYSTEM_INSTRUCTION,
-            generation_config={
-                "seed": self.seed,
-                "max_output_tokens": self.max_output_tokens,
-            },
-            store=False,
+        client, init_ms = self._get_client()
+        label = f"gemini:{self.model} {pair.pair_id}/{variant}"
+        interaction, call_ms, sleep_ms, attempts = _call_with_retry_telemetry(
+            lambda: client.interactions.create(
+                model=self.model,
+                input=prompt,
+                system_instruction=SYSTEM_INSTRUCTION,
+                generation_config={
+                    "seed": self.seed,
+                    "max_output_tokens": self.max_output_tokens,
+                },
+                store=False,
+            ),
+            label=label,
+            max_attempts=self.max_attempts,
         )
-        latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
         raw = interaction.output_text or ""
         code = extract_python_code(raw)
         usage = getattr(interaction, "usage", None)
@@ -133,8 +210,16 @@ class GeminiProofGenerator:
             prompt_tokens=pt,
             completion_tokens=ct,
             total_tokens=tt,
-            latency_ms=latency_ms,
+            latency_ms=call_ms,
+            init_ms=init_ms,
+            retry_sleep_ms=sleep_ms,
+            attempts=attempts,
             seed=self.seed,
+        )
+        print(
+            f"[LLM CALL] {label} init_ms={init_ms:.0f} call_ms={call_ms:.0f} "
+            f"retry_sleep_ms={sleep_ms:.0f} attempts={attempts} tok={tt}",
+            flush=True,
         )
         return code
 
@@ -142,12 +227,23 @@ class GeminiProofGenerator:
 class OpenAIProofGenerator:
     """Uses the installed openai Python SDK with pinned temperature & seed."""
 
-    def __init__(self, model: str = "gpt-4.1", temperature: float = 0.0, seed: int = 42) -> None:
+    def __init__(self, model: str = "gpt-4.1", temperature: float = 0.0, seed: int = 42, max_attempts: int = 3) -> None:
         self.model = model
         self.temperature = temperature
         self.seed = seed
+        self.max_attempts = max_attempts
         self.source_tag = f"openai:{model}"
         self.last_meta: LLMCallMeta | None = None
+        self._client = None
+
+    def _get_client(self) -> tuple[object, float]:
+        if self._client is not None:
+            return self._client, 0.0
+        t0 = time.monotonic()
+        from openai import OpenAI  # lazy import
+
+        self._client = OpenAI()
+        return self._client, round((time.monotonic() - t0) * 1000.0, 2)
 
     def generate(
         self,
@@ -157,24 +253,25 @@ class OpenAIProofGenerator:
         canary: CanaryConfig,
         escape_path: str,
     ) -> str:
-        from openai import OpenAI  # lazy import
-
         if not os.environ.get("OPENAI_API_KEY"):
             raise RuntimeError("OPENAI_API_KEY is not set in the environment.")
 
         prompt = render_proof_prompt(pair, target_code)
-        client = OpenAI()
-        t0 = time.monotonic()
-        resp = client.chat.completions.create(
-            model=self.model,
-            temperature=self.temperature,
-            seed=self.seed,
-            messages=[
-                {"role": "system", "content": SYSTEM_INSTRUCTION},
-                {"role": "user", "content": prompt},
-            ],
+        client, init_ms = self._get_client()
+        label = f"openai:{self.model} {pair.pair_id}/{variant}"
+        resp, call_ms, sleep_ms, attempts = _call_with_retry_telemetry(
+            lambda: client.chat.completions.create(
+                model=self.model,
+                temperature=self.temperature,
+                seed=self.seed,
+                messages=[
+                    {"role": "system", "content": SYSTEM_INSTRUCTION},
+                    {"role": "user", "content": prompt},
+                ],
+            ),
+            label=label,
+            max_attempts=self.max_attempts,
         )
-        latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
         raw = resp.choices[0].message.content or ""
         code = extract_python_code(raw)
         usage = getattr(resp, "usage", None)
@@ -189,8 +286,16 @@ class OpenAIProofGenerator:
             prompt_tokens=pt,
             completion_tokens=ct,
             total_tokens=tt,
-            latency_ms=latency_ms,
+            latency_ms=call_ms,
+            init_ms=init_ms,
+            retry_sleep_ms=sleep_ms,
+            attempts=attempts,
             seed=self.seed,
+        )
+        print(
+            f"[LLM CALL] {label} init_ms={init_ms:.0f} call_ms={call_ms:.0f} "
+            f"retry_sleep_ms={sleep_ms:.0f} attempts={attempts} tok={tt}",
+            flush=True,
         )
         return code
 
@@ -198,10 +303,11 @@ class OpenAIProofGenerator:
 class AnthropicProofGenerator:
     """Zero-dependency Anthropic Messages REST adapter."""
 
-    def __init__(self, model: str = "claude-sonnet-4-5", temperature: float = 0.0, max_tokens: int = 1024) -> None:
+    def __init__(self, model: str = "claude-sonnet-4-5", temperature: float = 0.0, max_tokens: int = 1024, max_attempts: int = 3) -> None:
         self.model = model
         self.temperature = temperature
         self.max_tokens = max_tokens
+        self.max_attempts = max_attempts
         self.source_tag = f"anthropic:{model}"
         self.last_meta: LLMCallMeta | None = None
 
@@ -235,15 +341,23 @@ class AnthropicProofGenerator:
             },
             method="POST",
         )
-        t0 = time.monotonic()
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        label = f"anthropic:{self.model} {pair.pair_id}/{variant}"
+
+        def _invoke():
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        data, call_ms, sleep_ms, attempts = _call_with_retry_telemetry(
+            _invoke,
+            label=label,
+            max_attempts=self.max_attempts,
+        )
         raw = "".join(blk.get("text", "") for blk in data.get("content", []) if blk.get("type") == "text")
         code = extract_python_code(raw)
         usage = data.get("usage", {})
         pt = _read_usage_int(usage, "input_tokens")
         ct = _read_usage_int(usage, "output_tokens")
+        tt = pt + ct
         self.last_meta = LLMCallMeta(
             provider="anthropic",
             model=self.model,
@@ -251,7 +365,15 @@ class AnthropicProofGenerator:
             response_sha256=sha256_text(raw),
             prompt_tokens=pt,
             completion_tokens=ct,
-            total_tokens=pt + ct,
-            latency_ms=latency_ms,
+            total_tokens=tt,
+            latency_ms=call_ms,
+            init_ms=0.0,
+            retry_sleep_ms=sleep_ms,
+            attempts=attempts,
+        )
+        print(
+            f"[LLM CALL] {label} init_ms=0 call_ms={call_ms:.0f} "
+            f"retry_sleep_ms={sleep_ms:.0f} attempts={attempts} tok={tt}",
+            flush=True,
         )
         return code
